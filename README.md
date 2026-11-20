@@ -1,24 +1,28 @@
-# Baking Soda — NaCHO3.org
+# Baking Soda (NaCHO3.org)
 
-**Baking Soda** is an open benchmark platform for AI/SI models. It runs standardized, reproducible evaluation suites against frontier and open-weight models and publishes leaderboards, model profiles, and head-to-head comparisons at [NaCHO3.org](https://nacho3.org).
+Baking Soda publishes benchmark scores for AI models. Every model gets the same tests, prompts, and settings, and each score is published alongside them at [nacho3.org](https://nacho3.org).
 
-> Status: **Proof of Concept** (private, pre-release)
+Status: proof of concept. The repo is private, and the public site shows a "coming soon" page while access rolls out in stages.
 
-## PoC scope
-
-- **Benchmarks:** MMLU-Pro (subset), GPQA-Diamond, HumanEval+, and one original Baking Soda reasoning set
-- **Models:** 5–8 frontier and open-weight models
-- **Site pages:** Leaderboard · Model profile · Benchmark detail · Compare · Methodology
-- **Reproducibility:** every run records model ID/version, prompt template hash, sampling params, seed, date, cost, and raw outputs
-
-## Planned layout
+## Layout
 
 ```
-apps/web/          Next.js site (NaCHO3.org)
-runner/            Python eval harness (benchmark + provider adapters)
-packages/schema/   Shared result schema (JSON Schema → TS + Pydantic)
-data/results/      Committed result JSON (PoC source of truth)
+apps/web/       Next.js site, exported as static files
+apps/edge/      Cloudflare Worker that serves the site behind a Flagship feature flag
+data/           leaderboard.json, the site's data (sample values for now)
+docs/           rollout.md, the staged-launch runbook
 ```
+
+Planned and not started: `runner/`, a Python harness that runs the benchmarks and writes `data/`.
+
+## Develop
+
+```sh
+cd apps/web && npm install && npm run dev        # site on localhost:3000
+cd apps/edge && npm install && npm test           # gate unit tests
+```
+
+Rollout and deployment steps are in [docs/rollout.md](docs/rollout.md).
 
 ## Licensing
 
@@ -26,6 +30,5 @@ data/results/      Committed result JSON (PoC source of truth)
 |---|---|
 | Source code | [Apache License 2.0](LICENSE) |
 | Benchmark results, original datasets, docs | [CC BY 4.0](LICENSE-DATA.md) |
-| Third-party benchmarks (MMLU-Pro, GPQA, HumanEval+, …) | Their original licenses — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
+| Third-party benchmarks (MMLU-Pro, GPQA, HumanEval+) | Their original licenses, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+| Paper Mono font | [SIL OFL 1.1](apps/web/src/app/fonts/OFL.txt) |

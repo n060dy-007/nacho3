@@ -8,7 +8,7 @@
 #   npx cf flagship apps flags patch site-access --app-id "$FLAGSHIP_APP_ID" --enabled=false
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${FLAGSHIP_APP_ID:?Set FLAGSHIP_APP_ID}"
+: "${FLAGSHIP_APP_ID:=d1a54f6e-c612-426c-b8ec-52d290b06ae9}"  # app nacho3-web; local store uses the same id with --local
 ring="${1:?ring required (see flags/rings/)}"; shift
 file="flags/rings/${ring}.json"
 [[ -f "$file" ]] || { echo "No such ring: $file"; ls flags/rings; exit 1; }

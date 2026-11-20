@@ -1,28 +1,80 @@
 @import "tailwindcss";
 
+/* Theme: Flexoki palette + Paper Mono, matching app.socratink.ai */
+:root {
+  --paper: #fffcf0;
+  --ink: #100f0f;
+  --muted: #6f6e69;
+  --quiet: #878580;
+  --accent: #24837b;
+  --error: #af3029;
+  --warn: #bc5215;
+  --card: #fffcf094;
+  --line: #100f0f14;
+  --track: #100f0f0f;
+  --grain-blend: multiply;
+  --grain-opacity: 0.38;
+  --shadow-border: 0 0 0 1px #100f0f14, 0 1px 2px -1px #100f0f0f, 0 2px 4px 0 #100f0f0a;
+  --shadow-border-hover: 0 0 0 1px #100f0f1f, 0 1px 2px -1px #100f0f14, 0 2px 4px 0 #100f0f0f;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #100f0f;
+    --ink: #cecdc3;
+    --muted: #878580;
+    --quiet: #6f6e69;
+    --accent: #3aa99f;
+    --error: #d14d41;
+    --warn: #da702c;
+    --card: #1c1b1ab8;
+    --line: #cecdc314;
+    --track: #cecdc312;
+    --grain-blend: overlay;
+    --grain-opacity: 0.5;
+    --shadow-border: 0 0 0 1px #cecdc314, 0 1px 2px -1px #00000052, 0 2px 4px 0 #0000003d;
+    --shadow-border-hover: 0 0 0 1px #cecdc324, 0 1px 2px -1px #0006, 0 2px 4px 0 #00000047;
+    color-scheme: dark;
+  }
+}
+
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-soda-50: #f2f8fc;
-  --color-soda-100: #e1eff8;
-  --color-soda-200: #c3dff1;
-  --color-soda-500: #2b8ac6;
-  --color-soda-600: #1d6fa6;
-  --color-soda-700: #185a87;
-  --color-soda-900: #0d2c44;
-  --color-fizz: #f5b841;
+  --font-mono: var(--font-paper-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: var(--font-mono);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-quiet: var(--quiet);
+  --color-accent: var(--accent);
+  --color-error: var(--error);
+  --color-warn: var(--warn);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-track: var(--track);
+  --shadow-border: var(--shadow-border);
+  --shadow-border-hover: var(--shadow-border-hover);
 }
 
 body {
-  background: #fbfdff;
-  color: #0f1b26;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-synthesis: style;
 }
 
-.bubbles {
-  background-image:
-    radial-gradient(circle at 12% 30%, rgba(255, 255, 255, 0.18) 0 6px, transparent 7px),
-    radial-gradient(circle at 82% 22%, rgba(255, 255, 255, 0.14) 0 10px, transparent 11px),
-    radial-gradient(circle at 68% 74%, rgba(255, 255, 255, 0.12) 0 4px, transparent 5px),
-    radial-gradient(circle at 30% 80%, rgba(255, 255, 255, 0.1) 0 12px, transparent 13px),
-    radial-gradient(circle at 92% 64%, rgba(255, 255, 255, 0.16) 0 5px, transparent 6px);
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--grain);
+  mix-blend-mode: var(--grain-blend);
+  opacity: var(--grain-opacity);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
 }

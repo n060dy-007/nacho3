@@ -39,7 +39,7 @@ export function cookie(name: string, value: string, maxAgeSec: number): string {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isValidVid = (v: string | undefined): v is string => !!v && UUID_RE.test(v);
 
-// ---------- signed tag cookie: base64url(json).base64url(hmac) ----------
+/** Signed tag cookie format: base64url(json).base64url(hmac-sha256). */
 
 const enc = new TextEncoder();
 const b64url = (buf: ArrayBuffer | Uint8Array) =>
@@ -95,13 +95,10 @@ export function isValidCode(code: string, list: string | undefined): boolean {
     .some((c) => safeEqual(c, code));
 }
 
-// ---------- routing ----------
-
-/** Paths the gate never blocks (assets needed by both variants, and gate endpoints). */
+/** Paths the gate never blocks: build assets and images shared by both variants. */
 export function isPassthrough(pathname: string): boolean {
   return (
     pathname.startsWith("/_next/") ||
-    pathname.startsWith("/__gate/") ||
     pathname === "/favicon.ico" ||
     /\.(svg|png|jpg|jpeg|webp|ico|css|js|woff2?|map)$/.test(pathname)
   );

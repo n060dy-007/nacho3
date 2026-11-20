@@ -1,20 +1,31 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// Paper Mono, SIL Open Font License 1.1 (see fonts/OFL.txt)
+const paperMono = localFont({
+  src: "./fonts/PaperMono-Variable.woff2",
+  weight: "100 800",
+  variable: "--font-paper-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "Baking Soda — AI/SI Model Benchmarks | NaCHO3.org",
-  description:
-    "Baking Soda is an open, reproducible benchmark for AI and SI models. Leaderboards across reasoning, knowledge, science, and coding.",
+  title: "Baking Soda: AI model benchmarks | NaCHO3.org",
+  description: "Benchmark scores for AI models across reasoning, knowledge, science, and coding.",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fffcf0" },
+    { media: "(prefers-color-scheme: dark)", color: "#100f0f" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={`${paperMono.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

@@ -32,7 +32,6 @@ export type RankedModel = Model & {
 export type LeaderboardData = {
   sample: boolean;
   updated: string;
-  notice?: string;
   benchmarks: Benchmark[];
   models: Model[];
 };

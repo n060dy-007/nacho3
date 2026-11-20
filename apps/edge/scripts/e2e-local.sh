@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # End-to-end gate check against a running `cf dev` (local flag store).
-# Usage: FLAGSHIP_APP_ID=local-dev scripts/e2e-local.sh [base_url]
+# Usage: scripts/e2e-local.sh [base_url]   (uses the local flag store)
 set -uo pipefail
 cd "$(dirname "$0")/.."
+: "${FLAGSHIP_APP_ID:=d1a54f6e-c612-426c-b8ec-52d290b06ae9}"
 BASE="${1:-http://localhost:8790}"
 UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Safari/605.1.15"
 pass=0; fail=0

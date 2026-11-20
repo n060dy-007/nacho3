@@ -9,8 +9,8 @@ export default function InviteForm() {
   const invalid = useSyncExternalStore(subscribe, getInvalid, () => false);
 
   return (
-    <form action="/__gate/beta" method="get" className="mx-auto mt-10 flex max-w-sm flex-wrap gap-2">
-      <label htmlFor="code" className="sr-only">
+    <form action="/__gate/beta" method="get" className="mt-8 flex max-w-sm flex-wrap gap-2">
+      <label htmlFor="code" className="w-full text-sm text-muted">
         Invite code
       </label>
       <input
@@ -18,14 +18,13 @@ export default function InviteForm() {
         name="code"
         required
         autoComplete="off"
-        placeholder="Have an invite code?"
-        className="h-11 min-w-0 flex-1 rounded-lg border border-white/25 bg-white/10 px-3 text-sm text-white placeholder:text-soda-100/70 outline-none focus:border-white focus:ring-2 focus:ring-white/30"
+        className="h-10 min-w-0 flex-1 rounded-md bg-card px-3 text-sm shadow-border outline-none focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_22%,transparent),var(--shadow-border-hover)]"
       />
-      <button type="submit" className="h-11 rounded-lg bg-fizz px-4 text-sm font-semibold text-slate-900 hover:brightness-105">
+      <button type="submit" className="h-10 rounded-md bg-accent px-4 text-sm font-semibold text-paper hover:opacity-90">
         Enter
       </button>
       {invalid && (
-        <p role="alert" className="w-full text-left text-sm text-amber-200">
+        <p role="alert" className="w-full text-sm text-error">
           That invite code isn&apos;t valid.
         </p>
       )}

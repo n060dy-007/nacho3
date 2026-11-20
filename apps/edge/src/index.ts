@@ -3,7 +3,7 @@
  *
  * Every HTML request is checked against the Flagship flag `site-access`:
  *   "full"        -> the Baking Soda site (static assets from apps/web/out)
- *   "coming-soon" -> /coming-soon (safe default; also served if Flagship is unreachable)
+ *   "coming-soon" -> /coming-soon (the default; the binding returns it if evaluation fails)
  *
  * Evaluation context: { targetingKey: <bs_vid cookie>, country, tags: ["internal" | "beta"] }
  * See docs/rollout.md for the ring-by-ring runbook.
@@ -28,15 +28,9 @@ import {
   type Tag,
 } from "./gate";
 
-type EvalContext = Record<string, unknown>;
-interface FlagshipLike {
-  getStringDetails(key: string, def: string, ctx?: EvalContext): Promise<{ value: string; variant?: string; reason?: string; errorCode?: string }>;
-  getBooleanValue(key: string, def: boolean, ctx?: EvalContext): Promise<boolean>;
-}
-
 export interface Env {
-  FLAGS: FlagshipLike;
-  ASSETS: { fetch(req: Request | string): Promise<Response> };
+  FLAGS: Flagship;
+  ASSETS: Fetcher;
   /** HMAC secret for the signed tags cookie. */
   GATE_SECRET: string;
   /** Secret for the staff link: /__gate/staff?key=... */
@@ -69,18 +63,17 @@ export default {
       setCookies.push(cookie(VID_COOKIE, vid, YEAR));
     }
 
-    const ctx: EvalContext = {
+    const ctx: FlagshipEvaluationContext = {
       targetingKey: bot ? "crawler" : vid,
       country: (request as Request & { cf?: { country?: string } }).cf?.country ?? "unknown",
       tags: bot ? ["crawler"] : tags,
     };
 
-    // ---- gate endpoints ----
     if (url.pathname.startsWith("/__gate/")) {
       return gateEndpoint(url, env, tags, setCookies);
     }
 
-    const indexing = await env.FLAGS.getBooleanValue(FLAG_SEARCH_INDEXING, false, ctx).catch(() => false);
+    const indexing = await env.FLAGS.getBooleanValue(FLAG_SEARCH_INDEXING, false, ctx);
 
     if (url.pathname === "/robots.txt") {
       return new Response(robotsTxt(indexing), { headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -89,12 +82,7 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    // ---- the gate ----
-    const details = await env.FLAGS.getStringDetails(FLAG_SITE_ACCESS, "coming-soon", ctx).catch((e) => ({
-      value: "coming-soon",
-      reason: "ERROR",
-      errorCode: String(e),
-    }));
+    const details = await env.FLAGS.getStringDetails(FLAG_SITE_ACCESS, "coming-soon", ctx);
     let access: SiteAccess = details.value === "full" ? "full" : "coming-soon";
     // Crawlers only see the real site once indexing is turned on (GA).
     if (bot && !indexing) access = "coming-soon";
@@ -106,7 +94,7 @@ export default {
     let res: Response;
     if (access === "full") {
       res = await env.ASSETS.fetch(request);
-      const showBanner = await env.FLAGS.getBooleanValue(FLAG_SAMPLE_BANNER, true, ctx).catch(() => true);
+      const showBanner = await env.FLAGS.getBooleanValue(FLAG_SAMPLE_BANNER, true, ctx);
       if (!showBanner && (res.headers.get("content-type") ?? "").includes("text/html")) {
         res = new HTMLRewriter()
           .on("#sample-banner", { element: (el) => void el.remove() })

@@ -1,10 +1,22 @@
 import type { RankedModel } from "@/lib/data";
 
-/** Server-rendered SVG: Soda Score vs. blended price (log scale). */
+/** Headline for the cost chart: the cheapest model that scores within 5 points of the leader. */
+export function valueFinding(models: RankedModel[]): string {
+  const leader = models[0];
+  const close = models
+    .filter((m) => leader.sodaScore - m.sodaScore <= 5)
+    .sort((a, b) => a.blendedPrice - b.blendedPrice)[0];
+  if (close.id === leader.id) return `${leader.name} leads and is also the cheapest of the top models`;
+  const ratio = leader.blendedPrice / close.blendedPrice;
+  const gap = (leader.sodaScore - close.sodaScore).toFixed(1);
+  return `${close.name} is ${gap} points behind ${leader.name} at ${ratio >= 2 ? `1/${Math.round(ratio)}` : `${Math.round((1 / ratio) * 100)}%`} of the price`;
+}
+
+/** Soda Score against blended price (log scale), labeled directly. */
 export default function ScoreVsCost({ models }: { models: RankedModel[] }) {
   const W = 720;
   const H = 360;
-  const pad = { l: 52, r: 24, t: 20, b: 44 };
+  const pad = { l: 44, r: 24, t: 16, b: 40 };
   const prices = models.map((m) => m.blendedPrice);
   const minP = Math.log10(Math.min(...prices) * 0.7);
   const maxP = Math.log10(Math.max(...prices) * 1.4);
@@ -19,43 +31,66 @@ export default function ScoreVsCost({ models }: { models: RankedModel[] }) {
   const yTicks: number[] = [];
   for (let s = minS; s <= maxS; s += 5) yTicks.push(s);
 
+  // Greedy label placement: try right, left, then above/below; skip spots that overlap a placed label or point.
+  type Box = { x: number; y: number; w: number; h: number };
+  const hit = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const points: Box[] = models.map((m) => ({ x: x(m.blendedPrice) - 5, y: y(m.sodaScore) - 5, w: 10, h: 10 }));
+  const placed: Box[] = [];
+  const labels = models.map((m) => {
+    const cx = x(m.blendedPrice);
+    const cy = y(m.sodaScore);
+    const w = m.name.length * 6.1;
+    const h = 12;
+    const spots: [number, number, "start" | "end"][] = [
+      [cx + 9, cy + 4, "start"], [cx - 9, cy + 4, "end"], [cx + 9, cy - 9, "start"], [cx + 9, cy + 16, "start"],
+      [cx - 9, cy - 9, "end"], [cx - 9, cy + 16, "end"], [cx + 9, cy - 21, "start"], [cx + 9, cy + 28, "start"],
+    ];
+    const fits = ([lx, ly, anchor]: (typeof spots)[number]) => {
+      const box = { x: anchor === "start" ? lx : lx - w, y: ly - h + 2, w, h };
+      const inside = box.x >= pad.l && box.x + box.w <= W - 4 && box.y >= pad.t && box.y + box.h <= H - pad.b;
+      return inside && !placed.some((p) => hit(p, box)) && !points.some((p) => hit(p, box)) ? box : null;
+    };
+    for (const s of spots) {
+      const box = fits(s);
+      if (box) {
+        placed.push(box);
+        return { x: s[0], y: s[1], anchor: s[2] };
+      }
+    }
+    return null; // no room: the point keeps its hover title
+  });
+
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Scatter plot of Soda Score versus price per million tokens">
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full font-mono" role="img" aria-label="Soda Score against price per million tokens">
       {yTicks.map((t) => (
         <g key={`y${t}`}>
-          <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#e2e8f0" />
-          <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" className="fill-slate-400 text-[11px] font-mono">
+          <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--line)" />
+          <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fill="var(--quiet)" fontSize={11}>
             {t}
           </text>
         </g>
       ))}
       {xTicks.map((t) => (
-        <g key={`x${t}`}>
-          <line x1={x(t)} x2={x(t)} y1={pad.t} y2={H - pad.b} stroke="#f1f5f9" />
-          <text x={x(t)} y={H - pad.b + 18} textAnchor="middle" className="fill-slate-400 text-[11px] font-mono">
-            ${t}
-          </text>
-        </g>
+        <text key={`x${t}`} x={x(t)} y={H - pad.b + 18} textAnchor="middle" fill="var(--quiet)" fontSize={11}>
+          ${t}
+        </text>
       ))}
-      <text x={(W + pad.l) / 2} y={H - 6} textAnchor="middle" className="fill-slate-500 text-[11px]">
-        Blended price, USD per 1M tokens (log scale) →
+      <text x={W - pad.r} y={H - 4} textAnchor="end" fill="var(--muted)" fontSize={11}>
+        USD per 1M tokens, log scale
       </text>
-      <text transform={`translate(14 ${(H - pad.b) / 2}) rotate(-90)`} textAnchor="middle" className="fill-slate-500 text-[11px]">
-        Soda Score →
+      <text x={pad.l} y={pad.t - 4} fill="var(--muted)" fontSize={11}>
+        Soda Score
       </text>
-      {models.map((m) => (
+      {models.map((m, i) => (
         <g key={m.id}>
-          <circle
-            cx={x(m.blendedPrice)}
-            cy={y(m.sodaScore)}
-            r={7}
-            className={m.open ? "fill-emerald-500/80 stroke-emerald-700" : "fill-soda-500/80 stroke-soda-700"}
-          >
-            <title>{`${m.name} (${m.provider}): ${m.sodaScore.toFixed(1)} @ $${m.blendedPrice.toFixed(2)}`}</title>
+          <circle cx={x(m.blendedPrice)} cy={y(m.sodaScore)} r={5} fill={m.open ? "var(--accent)" : "var(--ink)"}>
+            <title>{`${m.name} (${m.provider}): ${m.sodaScore.toFixed(1)} at $${m.blendedPrice.toFixed(2)}`}</title>
           </circle>
-          <text x={x(m.blendedPrice) + 10} y={y(m.sodaScore) + 4} className="fill-slate-600 text-[10px]">
-            {m.name}
-          </text>
+          {labels[i] && (
+            <text x={labels[i].x} y={labels[i].y} textAnchor={labels[i].anchor} fill={m.open ? "var(--accent)" : "var(--muted)"} fontSize={10}>
+              {m.name}
+            </text>
+          )}
         </g>
       ))}
     </svg>

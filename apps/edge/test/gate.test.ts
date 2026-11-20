@@ -59,7 +59,6 @@ describe("helpers", () => {
   it("passes through static assets but gates pages", () => {
     expect(isPassthrough("/_next/static/chunks/a.js")).toBe(true);
     expect(isPassthrough("/favicon.ico")).toBe(true);
-    expect(isPassthrough("/__gate/beta")).toBe(true);
     expect(isPassthrough("/")).toBe(false);
     expect(isPassthrough("/index.txt")).toBe(false); // RSC payloads are gated too
     expect(isPassthrough("/robots.txt")).toBe(false);

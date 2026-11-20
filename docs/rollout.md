@@ -67,8 +67,7 @@ Audit trail: `npx cf flagship apps flags changelog list site-access --app-id "$F
 
 ```sh
 cd apps/edge
-export FLAGSHIP_APP_ID=local-dev
-scripts/flags-init.sh --local         # local flag store, no account needed
+scripts/flags-init.sh --local         # local flag store (same app id, never touches the remote app)
 (cd ../web && npm run build)
 npx cf dev -- --port 8790             # reads secrets from .dev.vars
 scripts/e2e-local.sh                  # 18 checks: every ring, stickiness, kill switch, headers
