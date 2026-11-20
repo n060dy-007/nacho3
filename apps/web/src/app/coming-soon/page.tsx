@@ -24,8 +24,7 @@ export default function ComingSoon() {
           </div>
           <h1 className="mt-6 text-3xl font-semibold tracking-tight sm:text-4xl">Not open yet.</h1>
           <p className="mt-4 text-muted">
-            Baking Soda publishes benchmark scores for AI models. We&apos;re letting people in a few at a time while we
-            check the results.
+            Baking Soda publishes benchmark scores for AI models.
           </p>
           <WaitlistForm />
           <InviteForm />
