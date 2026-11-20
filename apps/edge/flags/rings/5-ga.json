@@ -1,0 +1,11 @@
+[
+  {
+    "priority": 1,
+    "conditions": [],
+    "serve_variation": "full",
+    "rollout": {
+      "percentage": 100,
+      "attribute": "targetingKey"
+    }
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "key": "search-indexing",
+  "description": "Allow search engines (robots.txt + no X-Robots-Tag). Turn on at GA.",
+  "variations": {
+    "off": false,
+    "on": true
+  },
+  "default_variation": "off",
+  "enabled": true,
+  "rules": []
+}

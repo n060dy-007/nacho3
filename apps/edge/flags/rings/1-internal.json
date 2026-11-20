@@ -1,0 +1,13 @@
+[
+  {
+    "priority": 1,
+    "conditions": [
+      {
+        "attribute": "tags",
+        "operator": "has",
+        "value": "internal"
+      }
+    ],
+    "serve_variation": "full"
+  }
+]

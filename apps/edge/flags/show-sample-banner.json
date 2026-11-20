@@ -1,0 +1,11 @@
+{
+  "key": "show-sample-banner",
+  "description": "Show the 'sample data' banner. Must be off before public rings.",
+  "variations": {
+    "on": true,
+    "off": false
+  },
+  "default_variation": "on",
+  "enabled": true,
+  "rules": []
+}

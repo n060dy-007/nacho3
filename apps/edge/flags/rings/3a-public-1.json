@@ -1,0 +1,33 @@
+[
+  {
+    "priority": 1,
+    "conditions": [
+      {
+        "attribute": "tags",
+        "operator": "has",
+        "value": "internal"
+      }
+    ],
+    "serve_variation": "full"
+  },
+  {
+    "priority": 2,
+    "conditions": [
+      {
+        "attribute": "tags",
+        "operator": "has",
+        "value": "beta"
+      }
+    ],
+    "serve_variation": "full"
+  },
+  {
+    "priority": 3,
+    "conditions": [],
+    "serve_variation": "full",
+    "rollout": {
+      "percentage": 1,
+      "attribute": "targetingKey"
+    }
+  }
+]

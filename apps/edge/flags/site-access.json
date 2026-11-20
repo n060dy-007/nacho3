@@ -1,0 +1,11 @@
+{
+  "key": "site-access",
+  "description": "Who sees the real Baking Soda site (rollout rings, see docs/rollout.md)",
+  "variations": {
+    "coming-soon": "coming-soon",
+    "full": "full"
+  },
+  "default_variation": "coming-soon",
+  "enabled": true,
+  "rules": []
+}

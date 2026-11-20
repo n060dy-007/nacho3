@@ -15,4 +15,26 @@ jobs:
           for f in README.md LICENSE LICENSE-DATA.md NOTICE THIRD_PARTY_NOTICES.md; do
             test -f "$f" || { echo "Missing $f"; exit 1; }
           done
-      # Web (lint/typecheck/test) and runner (ruff/pytest) jobs are added in Phase 1.
+
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  edge:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/edge } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/edge/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
