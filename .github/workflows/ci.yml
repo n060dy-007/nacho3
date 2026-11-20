@@ -1,0 +1,18 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  repo-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Required files present
+        run: |
+          for f in README.md LICENSE LICENSE-DATA.md NOTICE THIRD_PARTY_NOTICES.md; do
+            test -f "$f" || { echo "Missing $f"; exit 1; }
+          done
+      # Web (lint/typecheck/test) and runner (ruff/pytest) jobs are added in Phase 1.
