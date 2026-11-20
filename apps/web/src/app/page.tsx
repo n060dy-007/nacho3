@@ -1,6 +1,8 @@
+import BakingSodaMeme from "@/components/BakingSodaMeme";
 import Leaderboard from "@/components/Leaderboard";
 import MoleculeBackground from "@/components/MoleculeBackground";
 import ScoreVsCost, { valueFinding } from "@/components/ScoreVsCost";
+import ThemeToggle from "@/components/ThemeToggle";
 import { data, rankModels } from "@/lib/data";
 
 export default function Home() {
@@ -25,6 +27,7 @@ export default function Home() {
             <a href="#benchmarks" className="hover:text-ink">Benchmarks</a>
             <a href="#methodology" className="hover:text-ink">Scoring</a>
           </nav>
+          <ThemeToggle className="ml-auto" />
         </div>
       </header>
 
@@ -59,6 +62,7 @@ export default function Home() {
                 </div>
               ))}
             </dl>
+            <BakingSodaMeme className="mt-8 max-w-2xl" />
           </div>
         </section>
 

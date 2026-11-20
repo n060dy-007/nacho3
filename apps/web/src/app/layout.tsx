@@ -22,9 +22,14 @@ export const viewport: Viewport = {
   ],
 };
 
+const THEME_INIT = `(function(){try{var t=localStorage.getItem("nacho3-theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${paperMono.variable} h-full antialiased`}>
+    <html lang="en" className={`${paperMono.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
+      </head>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

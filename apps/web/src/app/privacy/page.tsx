@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import MoleculeBackground from "@/components/MoleculeBackground";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export const metadata: Metadata = {
   title: "Privacy notice | Baking Soda",
@@ -10,9 +11,12 @@ export default function Privacy() {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-16 text-sm leading-relaxed">
       <MoleculeBackground variant="subtle" />
-      <p className="font-semibold">
-        <Link href="/">Baking Soda</Link> <span className="ml-1 font-normal text-quiet">NaHCO₃</span>
-      </p>
+      <div className="flex items-center justify-between gap-4">
+        <p className="font-semibold">
+          <Link href="/">Baking Soda</Link> <span className="ml-1 font-normal text-quiet">NaHCO₃</span>
+        </p>
+        <ThemeToggle />
+      </div>
       <h1 className="mt-6 text-2xl font-semibold tracking-tight">Privacy notice</h1>
       <p className="mt-2 text-xs text-quiet">Version 2026-11-20</p>
 

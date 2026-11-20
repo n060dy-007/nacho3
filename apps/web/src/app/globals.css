@@ -12,6 +12,7 @@
   --card: #fffcf094;
   --line: #100f0f14;
   --track: #100f0f0f;
+  --molecule: url("/bg/nahco3-light.jpg");
   --grain-blend: multiply;
   --grain-opacity: 0.38;
   --shadow-border: 0 0 0 1px #100f0f14, 0 1px 2px -1px #100f0f0f, 0 2px 4px 0 #100f0f0a;
@@ -20,8 +21,27 @@
   color-scheme: light;
 }
 
+:root[data-theme="dark"] {
+  --paper: #100f0f;
+  --ink: #cecdc3;
+  --muted: #878580;
+  --quiet: #6f6e69;
+  --accent: #3aa99f;
+  --error: #d14d41;
+  --warn: #da702c;
+  --card: #1c1b1ab8;
+  --line: #cecdc314;
+  --track: #cecdc312;
+  --molecule: url("/bg/nahco3-dark.jpg");
+  --grain-blend: overlay;
+  --grain-opacity: 0.5;
+  --shadow-border: 0 0 0 1px #cecdc314, 0 1px 2px -1px #00000052, 0 2px 4px 0 #0000003d;
+  --shadow-border-hover: 0 0 0 1px #cecdc324, 0 1px 2px -1px #0006, 0 2px 4px 0 #00000047;
+  color-scheme: dark;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #100f0f;
     --ink: #cecdc3;
     --muted: #878580;
@@ -32,6 +52,7 @@
     --card: #1c1b1ab8;
     --line: #cecdc314;
     --track: #cecdc312;
+    --molecule: url("/bg/nahco3-dark.jpg");
     --grain-blend: overlay;
     --grain-opacity: 0.5;
     --shadow-border: 0 0 0 1px #cecdc314, 0 1px 2px -1px #00000052, 0 2px 4px 0 #0000003d;
@@ -57,29 +78,36 @@
   --shadow-border-hover: var(--shadow-border-hover);
 }
 
+html {
+  background: var(--paper);
+}
+
 body {
   color: var(--ink);
   font-family: var(--font-mono);
   font-synthesis: style;
+  position: relative;
+  isolation: isolate;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--grain);
+  mix-blend-mode: var(--grain-blend);
+  opacity: var(--grain-opacity);
 }
 
 /* Background: 3D render of sodium bicarbonate, see components/MoleculeBackground.tsx */
-body {
-  background: var(--paper);
-}
-
 .molecule-bg {
   position: fixed;
   inset: 0;
   z-index: -2;
   pointer-events: none;
-}
-
-.molecule-bg img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: right center;
+  background: var(--molecule) right center / cover no-repeat, var(--paper);
 }
 
 .molecule-bg::after {
@@ -90,30 +118,41 @@ body {
 
 /* Text sits on the left; fade the left half to paper and leave the molecule clear on the right. */
 .molecule-bg--vivid::after {
-  background: linear-gradient(
-    to right,
-    var(--paper) 0%,
-    var(--paper) 30%,
-    color-mix(in srgb, var(--paper) 55%, transparent) 50%,
-    transparent 68%
-  );
+  background: linear-gradient(to right,
+      var(--paper) 0%,
+      var(--paper) 30%,
+      color-mix(in srgb, var(--paper) 55%, transparent) 50%,
+      transparent 68%);
 }
 
 /* Behind tables and charts: keep a hint of the molecule, mostly paper. */
 .molecule-bg--subtle::after {
-  background: linear-gradient(
-    to right,
-    color-mix(in srgb, var(--paper) 92%, transparent) 0%,
-    color-mix(in srgb, var(--paper) 80%, transparent) 100%
-  );
+  background: linear-gradient(to right,
+      color-mix(in srgb, var(--paper) 92%, transparent) 0%,
+      color-mix(in srgb, var(--paper) 80%, transparent) 100%);
 }
 
 @media (max-width: 768px) {
-  .molecule-bg img {
-    object-position: 72% center;
+  .molecule-bg {
+    background-position: 72% center;
   }
+
   .molecule-bg--vivid::after {
     background: color-mix(in srgb, var(--paper) 78%, transparent);
+  }
+}
+
+.dark-only {
+  display: none;
+}
+
+:root[data-theme="dark"] .dark-only {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .dark-only {
+    display: block;
   }
 }
 
