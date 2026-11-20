@@ -1,9 +1,15 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 
 /**
  * NaCHO3.org gate Worker. Serves the static Next.js export (apps/web/out, see wrangler.config.ts)
- * behind the Flagship `site-access` flag. Rollout runbook: ../../docs/rollout.md
+ * behind the Flagship `site-access` flag, plus the waitlist and invite routes.
+ * Runbooks: ../../docs/rollout.md and ../../docs/waitlist.md
+ *
+ * Email sending needs the Workers Paid plan. The EMAIL binding is attached only when the deploy
+ * runs with EMAIL_SENDING=1; until then signups are stored and confirmations wait for the cron.
  */
+const emailSending = process.env.EMAIL_SENDING === "1";
+
 export default defineConfig({
   worker: {
     name: "nacho3-web",
@@ -19,10 +25,22 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       // Flagship app "nacho3-web" (not a secret). Local dev uses the local flag store.
       FLAGS: bindings.flagship({ id: "d1a54f6e-c612-426c-b8ec-52d290b06ae9" }),
+      DB: bindings.d1({ name: "nacho3-waitlist", id: "72177319-8f41-4b65-bf69-17dd92896c0c" }),
+      RL_SIGNUP: bindings.rateLimit({ namespace: "1001", simple: { limit: 5, period: 60 } }),
+      RL_REDEEM: bindings.rateLimit({ namespace: "1002", simple: { limit: 10, period: 60 } }),
+      ...(emailSending ? { EMAIL: bindings.sendEmail() } : {}),
+      EMAIL_FROM: bindings.text("hello@invites.nacho3.org"),
+      SITE_ORIGIN: bindings.text("https://nacho3.org"),
+      TURNSTILE_HOSTNAMES: bindings.text("nacho3.org"),
+      // "1" only in .dev.vars, so local dev can use Turnstile test keys. Must stay "0" in production.
+      TURNSTILE_ALLOW_TEST_KEY: bindings.text("0"),
       GATE_SECRET: bindings.secret(),
       STAFF_KEY: bindings.secret(),
       BETA_CODES: bindings.secret(),
+      TURNSTILE_SECRET: bindings.secret(),
+      MAILING_ADDRESS: bindings.secret(),
     },
+    triggers: [triggers.scheduled({ schedule: "0 15 * * *" })],
     domains: ["nacho3.org", "www.nacho3.org"],
     observability: { enabled: true },
   },

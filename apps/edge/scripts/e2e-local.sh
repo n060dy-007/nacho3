@@ -13,8 +13,9 @@ jar_for() { local j; j=$(mktemp); curl -s -o /dev/null -c "$j" -A "$UA" "$BASE$1
 ring() { scripts/ring.sh "$1" --local -q >/dev/null; sleep 1; }
 
 STAFF=$(jar_for "/__gate/staff?key=local-staff")
-BETA=$(jar_for "/__gate/beta?code=FIZZ-LOCAL-1")
-BAD=$(jar_for "/__gate/beta?code=WRONG")
+post_jar() { local j; j=$(mktemp); curl -s -o /dev/null -c "$j" -A "$UA" -X POST -d "code=$1" "$BASE/__gate/beta"; echo "$j"; }
+BETA=$(post_jar FIZZ-LOCAL-1)
+BAD=$(post_jar WRONG)
 
 echo "Ring 0 (dark)"; ring 0-dark
 check "anonymous → coming-soon" "$(gate /)" "coming-soon"
@@ -48,6 +49,9 @@ check "anonymous → full" "$(gate /)" "full"
 npx cf flagship apps flags patch site-access --app-id "$FLAGSHIP_APP_ID" --enabled=false --local -q >/dev/null; sleep 1
 check "kill switch → coming-soon" "$(gate /)" "coming-soon"
 ring 0-dark
+
+echo "Invite links"
+check "GET invite link only shows a button" "$(curl -s -A "$UA" "$BASE/__gate/beta?code=FIZZ-LOCAL-1" | grep -c 'method="post"')" "1"
 
 echo "Headers"
 h=$(curl -s -o /dev/null -D - -A "$UA" "$BASE/")

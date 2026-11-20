@@ -1,0 +1,11 @@
+{
+  "key": "waitlist-form",
+  "description": "Show the waitlist signup form on the coming-soon page.",
+  "variations": {
+    "on": true,
+    "off": false
+  },
+  "default_variation": "on",
+  "enabled": true,
+  "rules": []
+}

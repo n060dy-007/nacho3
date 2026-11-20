@@ -10,6 +10,7 @@ export type Tag = (typeof ALLOWED_TAGS)[number];
 export const FLAG_SITE_ACCESS = "site-access";
 export const FLAG_SEARCH_INDEXING = "search-indexing";
 export const FLAG_SAMPLE_BANNER = "show-sample-banner";
+export const FLAG_WAITLIST_FORM = "waitlist-form";
 
 export type SiteAccess = "full" | "coming-soon";
 
@@ -94,6 +95,9 @@ export function isValidCode(code: string, list: string | undefined): boolean {
     .filter(Boolean)
     .some((c) => safeEqual(c, code));
 }
+
+/** Pages everyone can read whatever their ring (the privacy notice is linked from signup and emails). */
+export const PUBLIC_PAGES = new Set(["/privacy", "/privacy/"]);
 
 /** Paths the gate never blocks: build assets and images shared by both variants. */
 export function isPassthrough(pathname: string): boolean {

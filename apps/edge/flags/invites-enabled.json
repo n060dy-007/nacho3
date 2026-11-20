@@ -1,0 +1,11 @@
+{
+  "key": "invites-enabled",
+  "description": "Kill switch for the daily invite wave (docs/waitlist.md).",
+  "variations": {
+    "off": false,
+    "on": true
+  },
+  "default_variation": "off",
+  "enabled": true,
+  "rules": []
+}

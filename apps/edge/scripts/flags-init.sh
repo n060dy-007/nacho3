@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${FLAGSHIP_APP_ID:=d1a54f6e-c612-426c-b8ec-52d290b06ae9}"  # app nacho3-web; local store uses the same id with --local
-for f in flags/site-access.json flags/search-indexing.json flags/show-sample-banner.json; do
+for f in flags/*.json; do
   echo "→ creating $(basename "$f" .json)"
   npx cf flagship apps flags create "$FLAGSHIP_APP_ID" --body "$(cat "$f")" "$@" -q
 done

@@ -1,0 +1,14 @@
+{
+  "key": "invite-batch-size",
+  "description": "Invites sent per daily cron run. Warm-up ramp: 20, 50, 100, 250.",
+  "variations": {
+    "none": 0,
+    "w1": 20,
+    "w2": 50,
+    "w3": 100,
+    "w4": 250
+  },
+  "default_variation": "none",
+  "enabled": true,
+  "rules": []
+}

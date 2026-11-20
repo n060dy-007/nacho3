@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import InviteForm from "./InviteForm";
+import WaitlistForm from "./WaitlistForm";
 
 export const metadata: Metadata = {
   title: "Baking Soda: coming soon | NaCHO3.org",
@@ -18,8 +19,11 @@ export default function ComingSoon() {
           Baking Soda publishes benchmark scores for AI models. We&apos;re letting people in a few at a time while we
           check the results.
         </p>
+        <WaitlistForm />
         <InviteForm />
-        <p className="mt-16 text-xs text-quiet">NaCHO3.org</p>
+        <p className="mt-16 text-xs text-quiet">
+          NaCHO3.org · <a href="/privacy" className="hover:text-ink">Privacy</a>
+        </p>
       </div>
     </main>
   );

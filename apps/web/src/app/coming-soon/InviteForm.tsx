@@ -9,9 +9,9 @@ export default function InviteForm() {
   const invalid = useSyncExternalStore(subscribe, getInvalid, () => false);
 
   return (
-    <form action="/__gate/beta" method="get" className="mt-8 flex max-w-sm flex-wrap gap-2">
+    <form action="/__gate/beta" method="post" className="mt-8 flex max-w-sm flex-wrap gap-2">
       <label htmlFor="code" className="w-full text-sm text-muted">
-        Invite code
+        Have an invite code?
       </label>
       <input
         id="code"
