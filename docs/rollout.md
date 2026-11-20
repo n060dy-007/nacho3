@@ -9,7 +9,13 @@ The public site is served by the gate Worker in [`apps/edge`](../apps/edge). Eac
 
 Context passed to Flagship: `{ targetingKey: <bs_vid cookie>, country, tags }`. `tags` comes from a signed cookie: `internal` (staff link) or `beta` (invite code). Crawlers always get `coming-soon` until `search-indexing` is on.
 
-## One-time setup
+## Current status
+
+- **Ring 0 (dark launch) went live on 2026-11-20.** Worker `nacho3-web` serves nacho3.org, and www redirects to it. Flagship app `nacho3-web` = `d1a54f6e-c612-426c-b8ec-52d290b06ae9`.
+- Secrets live in `apps/edge/.secrets.json` (git-ignored, mode 600). Redeploy with `npx cf deploy --secrets-file .secrets.json` after changing them.
+- The old Pages project `nacho3` has auto-deploys turned off and no custom domain. Delete it once you're sure it's no longer needed.
+
+## One-time setup (already done)
 
 ```sh
 cd apps/edge

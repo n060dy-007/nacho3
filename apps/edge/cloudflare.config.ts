@@ -17,8 +17,8 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
-      // Flagship app "nacho3-web". Replace with the real app ID after `cf flagship apps create`.
-      FLAGS: bindings.flagship({ id: process.env.FLAGSHIP_APP_ID ?? "REPLACE_WITH_FLAGSHIP_APP_ID" }),
+      // Flagship app "nacho3-web" (not a secret). Local dev uses the local flag store.
+      FLAGS: bindings.flagship({ id: "d1a54f6e-c612-426c-b8ec-52d290b06ae9" }),
       GATE_SECRET: bindings.secret(),
       STAFF_KEY: bindings.secret(),
       BETA_CODES: bindings.secret(),
