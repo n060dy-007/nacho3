@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-soda-50: #f2f8fc;
+  --color-soda-100: #e1eff8;
+  --color-soda-200: #c3dff1;
+  --color-soda-500: #2b8ac6;
+  --color-soda-600: #1d6fa6;
+  --color-soda-700: #185a87;
+  --color-soda-900: #0d2c44;
+  --color-fizz: #f5b841;
+}
+
+body {
+  background: #fbfdff;
+  color: #0f1b26;
+}
+
+.bubbles {
+  background-image:
+    radial-gradient(circle at 12% 30%, rgba(255, 255, 255, 0.18) 0 6px, transparent 7px),
+    radial-gradient(circle at 82% 22%, rgba(255, 255, 255, 0.14) 0 10px, transparent 11px),
+    radial-gradient(circle at 68% 74%, rgba(255, 255, 255, 0.12) 0 4px, transparent 5px),
+    radial-gradient(circle at 30% 80%, rgba(255, 255, 255, 0.1) 0 12px, transparent 13px),
+    radial-gradient(circle at 92% 64%, rgba(255, 255, 255, 0.16) 0 5px, transparent 6px);
+}

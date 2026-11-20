@@ -1,0 +1,61 @@
+{
+  "sample": true,
+  "updated": "2026-11-20",
+  "notice": "SAMPLE DATA: placeholder scores for UI development. These are NOT real evaluation results. Replace them with runner output.",
+  "benchmarks": [
+    {
+      "id": "bsr",
+      "name": "Baking Soda Reasoning",
+      "short": "BSR",
+      "category": "Reasoning",
+      "description": "Original held-out multi-step reasoning set: chemistry, logic, and quantitative word problems. Private test split to resist contamination.",
+      "metric": "accuracy",
+      "weight": 0.4,
+      "source": "NaCHO3.org (original)"
+    },
+    {
+      "id": "mmlu_pro",
+      "name": "MMLU-Pro",
+      "short": "MMLU-Pro",
+      "category": "Knowledge",
+      "description": "10-option multiple choice across 14 academic domains. Harder, less noisy successor to MMLU.",
+      "metric": "accuracy",
+      "weight": 0.2,
+      "source": "TIGER-Lab/MMLU-Pro"
+    },
+    {
+      "id": "gpqa_diamond",
+      "name": "GPQA Diamond",
+      "short": "GPQA-◆",
+      "category": "Science",
+      "description": "Graduate-level, Google-proof science questions written and validated by domain experts.",
+      "metric": "accuracy",
+      "weight": 0.2,
+      "source": "idavidrein/gpqa"
+    },
+    {
+      "id": "humaneval_plus",
+      "name": "HumanEval+",
+      "short": "HumanEval+",
+      "category": "Coding",
+      "description": "Python function synthesis with EvalPlus's extended test cases. Reported as pass@1.",
+      "metric": "pass@1",
+      "weight": 0.2,
+      "source": "evalplus/evalplus"
+    }
+  ],
+  "models": [
+    { "id": "gpt-5", "name": "GPT-5", "provider": "OpenAI", "open": false, "released": "2025-08", "context": 400000, "price_in": 1.25, "price_out": 10.0, "scores": { "bsr": 78.4, "mmlu_pro": 86.1, "gpqa_diamond": 84.2, "humaneval_plus": 91.5 } },
+    { "id": "claude-opus-4-1", "name": "Claude Opus 4.1", "provider": "Anthropic", "open": false, "released": "2025-08", "context": 200000, "price_in": 15.0, "price_out": 75.0, "scores": { "bsr": 76.9, "mmlu_pro": 87.0, "gpqa_diamond": 80.1, "humaneval_plus": 92.3 } },
+    { "id": "claude-sonnet-4-5", "name": "Claude Sonnet 4.5", "provider": "Anthropic", "open": false, "released": "2025-09", "context": 200000, "price_in": 3.0, "price_out": 15.0, "scores": { "bsr": 75.2, "mmlu_pro": 86.4, "gpqa_diamond": 81.0, "humaneval_plus": 93.1 } },
+    { "id": "gemini-2-5-pro", "name": "Gemini 2.5 Pro", "provider": "Google", "open": false, "released": "2025-06", "context": 1000000, "price_in": 1.25, "price_out": 10.0, "scores": { "bsr": 77.1, "mmlu_pro": 85.8, "gpqa_diamond": 83.9, "humaneval_plus": 88.7 } },
+    { "id": "grok-4", "name": "Grok 4", "provider": "xAI", "open": false, "released": "2025-07", "context": 256000, "price_in": 3.0, "price_out": 15.0, "scores": { "bsr": 74.6, "mmlu_pro": 86.6, "gpqa_diamond": 85.3, "humaneval_plus": 87.2 } },
+    { "id": "deepseek-v3-1", "name": "DeepSeek-V3.1", "provider": "DeepSeek", "open": true, "released": "2025-08", "context": 128000, "price_in": 0.27, "price_out": 1.1, "scores": { "bsr": 68.3, "mmlu_pro": 83.7, "gpqa_diamond": 74.9, "humaneval_plus": 86.0 } },
+    { "id": "qwen3-235b-a22b", "name": "Qwen3-235B-A22B", "provider": "Alibaba", "open": true, "released": "2025-07", "context": 262000, "price_in": 0.22, "price_out": 0.88, "scores": { "bsr": 66.8, "mmlu_pro": 83.0, "gpqa_diamond": 77.5, "humaneval_plus": 84.1 } },
+    { "id": "kimi-k2", "name": "Kimi K2", "provider": "Moonshot AI", "open": true, "released": "2025-07", "context": 128000, "price_in": 0.6, "price_out": 2.5, "scores": { "bsr": 63.5, "mmlu_pro": 81.1, "gpqa_diamond": 75.1, "humaneval_plus": 85.4 } },
+    { "id": "llama-4-maverick", "name": "Llama 4 Maverick", "provider": "Meta", "open": true, "released": "2025-04", "context": 1000000, "price_in": 0.15, "price_out": 0.6, "scores": { "bsr": 55.9, "mmlu_pro": 80.5, "gpqa_diamond": 69.8, "humaneval_plus": 79.3 } },
+    { "id": "mistral-medium-3", "name": "Mistral Medium 3", "provider": "Mistral AI", "open": false, "released": "2025-05", "context": 128000, "price_in": 0.4, "price_out": 2.0, "scores": { "bsr": 54.2, "mmlu_pro": 77.2, "gpqa_diamond": 57.1, "humaneval_plus": 80.6 } },
+    { "id": "gpt-oss-120b", "name": "gpt-oss-120b", "provider": "OpenAI", "open": true, "released": "2025-08", "context": 131000, "price_in": 0.1, "price_out": 0.5, "scores": { "bsr": 65.0, "mmlu_pro": 80.3, "gpqa_diamond": 78.2, "humaneval_plus": 83.5 } },
+    { "id": "gemini-2-5-flash", "name": "Gemini 2.5 Flash", "provider": "Google", "open": false, "released": "2025-06", "context": 1000000, "price_in": 0.3, "price_out": 2.5, "scores": { "bsr": 62.7, "mmlu_pro": 80.9, "gpqa_diamond": 78.3, "humaneval_plus": 82.0 } }
+  ]
+}
