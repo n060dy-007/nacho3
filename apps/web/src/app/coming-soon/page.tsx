@@ -24,7 +24,7 @@ export default function ComingSoon() {
           </div>
           <h1 className="mt-6 text-3xl font-semibold tracking-tight sm:text-4xl">Not open yet.</h1>
           <p className="mt-4 text-muted">
-            Baking Soda publishes benchmark scores for AI models.
+            Baking Soda is an open source tool to create your personal AI benchmark scores.
           </p>
           <WaitlistForm />
           <InviteForm />
