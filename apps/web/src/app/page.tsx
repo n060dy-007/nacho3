@@ -1,4 +1,5 @@
 import Leaderboard from "@/components/Leaderboard";
+import MoleculeBackground from "@/components/MoleculeBackground";
 import ScoreVsCost, { valueFinding } from "@/components/ScoreVsCost";
 import { data, rankModels } from "@/lib/data";
 
@@ -12,6 +13,7 @@ export default function Home() {
 
   return (
     <>
+      <MoleculeBackground variant="subtle" />
       <header className="border-b border-line">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
           <a href="#" className="font-semibold">

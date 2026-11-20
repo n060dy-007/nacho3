@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import MoleculeBackground from "@/components/MoleculeBackground";
 import InviteForm from "./InviteForm";
 import WaitlistForm from "./WaitlistForm";
 
@@ -9,8 +10,10 @@ export const metadata: Metadata = {
 
 export default function ComingSoon() {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-24">
-      <div className="w-full max-w-xl">
+    <main className="flex flex-1 items-center px-4 py-24 sm:px-6">
+      <MoleculeBackground variant="vivid" />
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="max-w-xl">
         <p className="font-semibold">
           Baking Soda <span className="ml-1 font-normal text-quiet">NaHCO₃</span>
         </p>
@@ -24,6 +27,7 @@ export default function ComingSoon() {
         <p className="mt-16 text-xs text-quiet">
           NaCHO3.org · <a href="/privacy" className="hover:text-ink">Privacy</a>
         </p>
+        </div>
       </div>
     </main>
   );
