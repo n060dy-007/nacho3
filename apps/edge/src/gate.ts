@@ -96,8 +96,18 @@ export function isValidCode(code: string, list: string | undefined): boolean {
     .some((c) => safeEqual(c, code));
 }
 
-/** Pages everyone can read whatever their ring (the privacy notice is linked from signup and emails). */
-export const PUBLIC_PAGES = new Set(["/privacy", "/privacy/"]);
+/** Pages everyone can read whatever their ring (privacy notice and benchmark directory). */
+export const PUBLIC_PAGES = new Set(["/privacy", "/privacy/", "/benchmarks", "/benchmarks/"]);
+
+export function isPublicPage(pathname: string): boolean {
+  return (
+    PUBLIC_PAGES.has(pathname) ||
+    pathname === "/privacy.txt" ||
+    pathname.startsWith("/privacy/") ||
+    pathname === "/benchmarks.txt" ||
+    pathname.startsWith("/benchmarks/")
+  );
+}
 
 /** Paths the gate never blocks: build assets and images shared by both variants. */
 export function isPassthrough(pathname: string): boolean {

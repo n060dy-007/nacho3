@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import BakingSodaMeme from "@/components/BakingSodaMeme";
 import MoleculeBackground from "@/components/MoleculeBackground";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -30,7 +31,8 @@ export default function ComingSoon() {
           <InviteForm />
           <BakingSodaMeme className="mt-8" />
           <p className="mt-10 text-xs text-quiet">
-            NaCHO3.org · <a href="/privacy" className="hover:text-ink">Privacy</a>
+            NaCHO3.org · <Link href="/benchmarks" className="hover:text-ink">Benchmarks</Link> ·{" "}
+            <Link href="/privacy" className="hover:text-ink">Privacy</Link>
           </p>
         </div>
       </div>

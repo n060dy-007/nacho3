@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isBot,
   isPassthrough,
+  isPublicPage,
   isValidCode,
   isValidVid,
   parseCookies,
@@ -63,6 +64,16 @@ describe("helpers", () => {
     expect(isPassthrough("/index.txt")).toBe(false); // RSC payloads are gated too
     expect(isPassthrough("/robots.txt")).toBe(false);
     expect(isPassthrough("/coming-soon")).toBe(false);
+  });
+  it("allows public pages and their RSC payloads without gating", () => {
+    expect(isPublicPage("/benchmarks")).toBe(true);
+    expect(isPublicPage("/benchmarks/")).toBe(true);
+    expect(isPublicPage("/benchmarks.txt")).toBe(true);
+    expect(isPublicPage("/benchmarks/__next.page.txt")).toBe(true);
+    expect(isPublicPage("/privacy")).toBe(true);
+    expect(isPublicPage("/privacy.txt")).toBe(true);
+    expect(isPublicPage("/")).toBe(false);
+    expect(isPublicPage("/index.txt")).toBe(false);
   });
   it("serves robots.txt per indexing flag", () => {
     expect(robotsTxt(false)).toContain("Disallow: /");

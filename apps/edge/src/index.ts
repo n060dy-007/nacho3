@@ -11,7 +11,7 @@
 import {
   FLAG_SAMPLE_BANNER,
   FLAG_WAITLIST_FORM,
-  PUBLIC_PAGES,
+  isPublicPage,
   FLAG_SEARCH_INDEXING,
   FLAG_SITE_ACCESS,
   TAGS_COOKIE,
@@ -85,7 +85,7 @@ export default {
     if (url.pathname === "/robots.txt") {
       return new Response(robotsTxt(indexing), { headers: { "content-type": "text/plain; charset=utf-8" } });
     }
-    if (isPassthrough(url.pathname) || PUBLIC_PAGES.has(url.pathname)) {
+    if (isPassthrough(url.pathname) || isPublicPage(url.pathname)) {
       return env.ASSETS.fetch(request);
     }
 

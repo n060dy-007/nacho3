@@ -9,7 +9,7 @@ Status: proof of concept. The repo is private, and the public site shows a "comi
 ```
 apps/web/       Next.js site, exported as static files
 apps/edge/      Cloudflare Worker that serves the site behind a Flagship feature flag
-data/           leaderboard.json, the site's data (sample values for now)
+data/           leaderboard.json and benchmarks.json (directory data; leaderboard scores are sample values for now)
 docs/           rollout.md, the staged-launch runbook
 ```
 

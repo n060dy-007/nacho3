@@ -1,3 +1,4 @@
+import Link from "next/link";
 import BakingSodaMeme from "@/components/BakingSodaMeme";
 import Leaderboard from "@/components/Leaderboard";
 import MoleculeBackground from "@/components/MoleculeBackground";
@@ -26,6 +27,7 @@ export default function Home() {
             <a href="#value" className="hover:text-ink">Cost</a>
             <a href="#benchmarks" className="hover:text-ink">Benchmarks</a>
             <a href="#methodology" className="hover:text-ink">Scoring</a>
+            <Link href="/benchmarks" className="hover:text-ink">Directory</Link>
           </nav>
           <ThemeToggle className="ml-auto" />
         </div>
@@ -90,7 +92,12 @@ export default function Home() {
 
         <section id="benchmarks" className="scroll-mt-4 border-y border-line">
           <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-            <h2 className="mb-6 text-xl font-semibold tracking-tight">Benchmarks</h2>
+            <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-xl font-semibold tracking-tight">Benchmarks</h2>
+              <Link href="/benchmarks" className="text-sm text-accent hover:underline">
+                Browse all 62 benchmarks &amp; history →
+              </Link>
+            </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {benchmarks.map((b) => {
                 const top = [...ranked].sort((a, c) => (c.scores[b.id] ?? 0) - (a.scores[b.id] ?? 0))[0];
