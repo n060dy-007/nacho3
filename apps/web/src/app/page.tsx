@@ -5,6 +5,7 @@ import MoleculeBackground from "@/components/MoleculeBackground";
 import ScoreVsCost, { valueFinding } from "@/components/ScoreVsCost";
 import ThemeToggle from "@/components/ThemeToggle";
 import { data, rankModels } from "@/lib/data";
+import { occupations } from "@/lib/occupations";
 
 export default function Home() {
   const ranked = rankModels(data);
@@ -27,6 +28,7 @@ export default function Home() {
             <a href="#value" className="hover:text-ink">Cost</a>
             <a href="#benchmarks" className="hover:text-ink">Benchmarks</a>
             <a href="#methodology" className="hover:text-ink">Scoring</a>
+            <Link href="/occupations" className="hover:text-ink">Occupations</Link>
             <Link href="/benchmarks" className="hover:text-ink">Directory</Link>
           </nav>
           <ThemeToggle className="ml-auto" />
@@ -74,9 +76,14 @@ export default function Home() {
               <h2 className="text-xl font-semibold tracking-tight">Leaderboard</h2>
               <p className="text-sm text-muted">Ranked by Soda Score, the weighted average of all benchmarks.</p>
             </div>
-            <p className="text-xs text-quiet">Updated {data.updated}</p>
+            <div className="flex items-center gap-4 text-xs">
+              <Link href="/occupations" className="text-accent hover:underline">
+                Personalize by occupation →
+              </Link>
+              <span className="text-quiet">Updated {data.updated}</span>
+            </div>
           </div>
-          <Leaderboard models={ranked} benchmarks={benchmarks} />
+          <Leaderboard models={ranked} benchmarks={benchmarks} occupations={occupations} />
         </section>
 
         <section id="value" className="mx-auto max-w-7xl scroll-mt-4 px-4 pb-12 sm:px-6">
@@ -98,7 +105,7 @@ export default function Home() {
                 Browse all 62 benchmarks &amp; history →
               </Link>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {benchmarks.map((b) => {
                 const top = [...ranked].sort((a, c) => (c.scores[b.id] ?? 0) - (a.scores[b.id] ?? 0))[0];
                 return (

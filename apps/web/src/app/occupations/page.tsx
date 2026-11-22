@@ -1,0 +1,141 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import MoleculeBackground from "@/components/MoleculeBackground";
+import OccupationScorer from "@/components/OccupationScorer";
+import ThemeToggle from "@/components/ThemeToggle";
+import { directory } from "@/lib/benchmarks";
+import { data } from "@/lib/data";
+import { getOccupationFamilies, occupations, occupationsData } from "@/lib/occupations";
+
+export const metadata: Metadata = {
+  title: "Personal AI Benchmark Scores by Occupation | Baking Soda",
+  description:
+    "Create personal AI model rankings weighted by O*NET occupation tasks across coding, healthcare, law, finance, writing, and support.",
+};
+
+export default function OccupationsPage() {
+  const families = getOccupationFamilies(occupations);
+
+  return (
+    <>
+      <MoleculeBackground variant="subtle" />
+      <header className="border-b border-line">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
+          <Link href="/" className="font-semibold">
+            Baking Soda <span className="ml-1 font-normal text-quiet">NaHCO₃</span>
+          </Link>
+          <nav className="hidden gap-5 text-sm text-muted sm:flex">
+            <a href="#picker" className="hover:text-ink">
+              Occupations
+            </a>
+            <a href="#scores" className="hover:text-ink">
+              Personal scores
+            </a>
+            <a href="#value" className="hover:text-ink">
+              Score vs. cost
+            </a>
+            <a href="#method" className="hover:text-ink">
+              Method
+            </a>
+            <Link href="/benchmarks" className="hover:text-ink">
+              Directory
+            </Link>
+          </nav>
+          <ThemeToggle className="ml-auto" />
+        </div>
+      </header>
+
+      {data.sample && (
+        <div id="sample-banner" role="alert" className="border-b border-line">
+          <p className="mx-auto max-w-7xl px-4 py-2 text-sm text-warn sm:px-6">
+            <strong>Sample data.</strong> Underlying model scores are placeholders for testing the personal weighting
+            tool. Real results will replace them once the evaluation runner is finished.
+          </p>
+        </div>
+      )}
+
+      <main className="flex-1">
+        <section className="border-b border-line">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+            <h1 className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
+              Personal AI benchmark scores by occupation
+            </h1>
+            <p className="mt-4 max-w-2xl text-muted">
+              A model ranked first for writing software is rarely best for reviewing medical charts or long discovery
+              files. Pick an O*NET role, tune the benchmark weights, and see rankings built for your job.
+            </p>
+            <dl className="mt-10 grid grid-cols-2 border-y border-line sm:grid-cols-4 sm:divide-x sm:divide-line">
+              {[
+                { k: "Occupations", v: `${occupations.length} roles`, s: `${families.length} O*NET families` },
+                { k: "Taxonomy", v: "O*NET-SOC", s: "U.S. Dept. of Labor codes" },
+                { k: "Scored axes", v: `${data.benchmarks.length} benchmarks`, s: "Linked to /benchmarks" },
+                { k: "Weights", v: "Live & portable", s: "Share URL or suite.json" },
+              ].map((c) => (
+                <div key={c.k} className="py-4 sm:px-5 sm:first:pl-0">
+                  <dt className="text-xs text-quiet">{c.k}</dt>
+                  <dd className="mt-1 font-semibold">{c.v}</dd>
+                  <dd className="text-xs text-muted">{c.s}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <OccupationScorer
+          models={data.models}
+          benchmarks={data.benchmarks}
+          occupations={occupations}
+          directoryBenchmarks={directory.benchmarks}
+        />
+
+        <section id="method" className="scroll-mt-4 border-t border-line">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+            <h2 className="text-xl font-semibold tracking-tight">How occupation scores are calculated</h2>
+            <div className="mt-4 grid gap-6 text-sm text-muted md:grid-cols-3">
+              <div>
+                <h3 className="font-semibold text-ink">1. O*NET task weighting</h3>
+                <p className="mt-1">
+                  Each occupation preset weights benchmarks by how often daily O*NET tasks rely on code synthesis, long
+                  context retrieval, factual precision, clinical safety, tool calls, or format compliance.
+                </p>
+              </div>
+              <div>
+                <h3 className="font-semibold text-ink">2. Normalized weighted mean</h3>
+                <p className="mt-1">
+                  Personal Score divides the weighted sum of tested scores by the sum of active weights present for that
+                  model, so moving any slider keeps scores on a 0 to 100 scale.
+                </p>
+              </div>
+              <div>
+                <h3 className="font-semibold text-ink">3. Honest coverage limits</h3>
+                <p className="mt-1">
+                  Every role brief lists what benchmarks cannot measure, such as physical exams, client negotiation, or
+                  private codebase habits. Use suite.json to add local tests for those gaps.
+                </p>
+              </div>
+            </div>
+            <p className="mt-6 text-xs text-quiet">
+              Occupation taxonomy: {occupationsData.taxonomy}. Profiles updated {occupationsData.updated}.
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-4 py-6 text-xs text-quiet sm:px-6">
+          <span className="text-ink">Baking Soda, NaCHO3.org</span>
+          <Link href="/" className="hover:text-ink">
+            Home
+          </Link>
+          <Link href="/benchmarks" className="hover:text-ink">
+            Benchmarks
+          </Link>
+          <Link href="/privacy" className="hover:text-ink">
+            Privacy
+          </Link>
+          <span className="ml-auto">Code: Apache-2.0. Data: CC BY 4.0.</span>
+        </div>
+      </footer>
+    </>
+  );
+}

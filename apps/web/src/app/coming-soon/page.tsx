@@ -31,7 +31,8 @@ export default function ComingSoon() {
           <InviteForm />
           <BakingSodaMeme className="mt-8" />
           <p className="mt-10 text-xs text-quiet">
-            NaCHO3.org · <Link href="/benchmarks" className="hover:text-ink">Benchmarks</Link> ·{" "}
+            NaCHO3.org · <Link href="/occupations" className="hover:text-ink">Occupations</Link> ·{" "}
+            <Link href="/benchmarks" className="hover:text-ink">Benchmarks</Link> ·{" "}
             <Link href="/privacy" className="hover:text-ink">Privacy</Link>
           </p>
         </div>

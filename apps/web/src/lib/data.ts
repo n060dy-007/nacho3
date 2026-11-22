@@ -2,6 +2,7 @@ import raw from "../../../../data/leaderboard.json";
 
 export type Benchmark = {
   id: string;
+  directoryId?: string;
   name: string;
   short: string;
   category: string;

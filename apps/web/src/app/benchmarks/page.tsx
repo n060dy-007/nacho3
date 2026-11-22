@@ -98,6 +98,9 @@ export default function BenchmarksPage() {
             <a href="#harnesses" className="hover:text-ink">
               Harnesses
             </a>
+            <Link href="/occupations" className="hover:text-ink">
+              Occupations
+            </Link>
           </nav>
           <ThemeToggle className="ml-auto" />
         </div>
@@ -254,6 +257,9 @@ export default function BenchmarksPage() {
           <span className="text-ink">Baking Soda, NaCHO3.org</span>
           <Link href="/" className="hover:text-ink">
             Home
+          </Link>
+          <Link href="/occupations" className="hover:text-ink">
+            Occupations
           </Link>
           <Link href="/privacy" className="hover:text-ink">
             Privacy

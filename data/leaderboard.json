@@ -1,46 +1,116 @@
 {
   "sample": true,
-  "updated": "2026-11-20",
+  "updated": "2026-11-22",
   "benchmarks": [
     {
       "id": "bsr",
+      "directoryId": "bsr",
       "name": "Baking Soda Reasoning",
       "short": "BSR",
       "category": "Reasoning",
       "description": "Original held-out multi-step reasoning set: chemistry, logic, and quantitative word problems. Private test split to resist contamination.",
       "metric": "accuracy",
-      "weight": 0.4,
+      "weight": 0.2,
       "source": "NaCHO3.org (original)"
     },
     {
+      "id": "swe_bench_verified",
+      "directoryId": "swe-bench-verified",
+      "name": "SWE-bench Verified",
+      "short": "SWE-bench",
+      "category": "Engineering",
+      "description": "Human-verified GitHub issue resolution in real Python repositories judged against hidden test suites.",
+      "metric": "resolved %",
+      "weight": 0.15,
+      "source": "SWE-bench/SWE-bench"
+    },
+    {
       "id": "mmlu_pro",
+      "directoryId": "mmlu-pro",
       "name": "MMLU-Pro",
       "short": "MMLU-Pro",
       "category": "Knowledge",
       "description": "10-option multiple choice across 14 academic domains. Harder, less noisy successor to MMLU.",
       "metric": "accuracy",
-      "weight": 0.2,
+      "weight": 0.12,
       "source": "TIGER-Lab/MMLU-Pro"
     },
     {
       "id": "gpqa_diamond",
+      "directoryId": "gpqa-diamond",
       "name": "GPQA Diamond",
-      "short": "GPQA-\u25c6",
+      "short": "GPQA-◆",
       "category": "Science",
       "description": "Graduate-level, Google-proof science questions written and validated by domain experts.",
       "metric": "accuracy",
-      "weight": 0.2,
+      "weight": 0.1,
       "source": "idavidrein/gpqa"
     },
     {
+      "id": "simpleqa",
+      "directoryId": "simpleqa",
+      "name": "SimpleQA",
+      "short": "SimpleQA",
+      "category": "Factuality",
+      "description": "Short factual precision and hallucination vs. abstention calibration on verifiable real-world facts.",
+      "metric": "F-score",
+      "weight": 0.1,
+      "source": "openai/simple-evals"
+    },
+    {
+      "id": "ruler",
+      "directoryId": "ruler",
+      "name": "RULER",
+      "short": "RULER",
+      "category": "Long Context",
+      "description": "Effective context-window retrieval, variable tracking, and aggregation across long documents.",
+      "metric": "accuracy",
+      "weight": 0.1,
+      "source": "NVIDIA/RULER"
+    },
+    {
+      "id": "ifeval",
+      "directoryId": "ifeval",
+      "name": "IFEval",
+      "short": "IFEval",
+      "category": "Formatting",
+      "description": "Programmatically verifiable instruction compliance across structure, length, and output format constraints.",
+      "metric": "strict accuracy",
+      "weight": 0.08,
+      "source": "google/IFEval"
+    },
+    {
+      "id": "bfcl",
+      "directoryId": "bfcl",
+      "name": "BFCL",
+      "short": "BFCL",
+      "category": "Tool Use",
+      "description": "Structured tool selection, multi-turn function calling, and parameter accuracy across API schemas.",
+      "metric": "AST + exec accuracy",
+      "weight": 0.06,
+      "source": "ShishirPatil/gorilla"
+    },
+    {
       "id": "humaneval_plus",
+      "directoryId": "humaneval-plus",
       "name": "HumanEval+",
       "short": "HumanEval+",
-      "category": "Coding",
+      "category": "Scripting",
       "description": "Python function synthesis with EvalPlus's extended test cases. Reported as pass@1.",
       "metric": "pass@1",
-      "weight": 0.2,
+      "weight": 0.05,
       "source": "evalplus/evalplus"
+    },
+    {
+      "id": "healthbench",
+      "directoryId": "healthbench",
+      "name": "HealthBench",
+      "short": "HealthBench",
+      "category": "Clinical",
+      "description": "Multi-turn clinical safety, triage, and communication accuracy scored against physician rubrics.",
+      "metric": "rubric score",
+      "weight": 0.04,
+      "source": "openai/healthbench"
     }
   ],
   "models": [
@@ -55,9 +125,15 @@
       "price_out": 10.0,
       "scores": {
         "bsr": 78.4,
+        "swe_bench_verified": 72.8,
         "mmlu_pro": 86.1,
         "gpqa_diamond": 84.2,
-        "humaneval_plus": 91.5
+        "simpleqa": 64.5,
+        "ruler": 88.2,
+        "ifeval": 91.4,
+        "bfcl": 84.6,
+        "humaneval_plus": 91.5,
+        "healthbench": 67.2
       }
     },
     {
@@ -71,9 +147,15 @@
       "price_out": 75.0,
       "scores": {
         "bsr": 76.9,
+        "swe_bench_verified": 74.5,
         "mmlu_pro": 87.0,
         "gpqa_diamond": 80.1,
-        "humaneval_plus": 92.3
+        "simpleqa": 58.1,
+        "ruler": 85.0,
+        "ifeval": 93.6,
+        "bfcl": 86.2,
+        "humaneval_plus": 92.3,
+        "healthbench": 61.5
       }
     },
     {
@@ -87,9 +169,15 @@
       "price_out": 15.0,
       "scores": {
         "bsr": 75.2,
+        "swe_bench_verified": 77.2,
         "mmlu_pro": 86.4,
         "gpqa_diamond": 81.0,
-        "humaneval_plus": 93.1
+        "simpleqa": 52.8,
+        "ruler": 84.5,
+        "ifeval": 94.1,
+        "bfcl": 88.9,
+        "humaneval_plus": 93.1,
+        "healthbench": 58.4
       }
     },
     {
@@ -103,9 +191,15 @@
       "price_out": 10.0,
       "scores": {
         "bsr": 77.1,
+        "swe_bench_verified": 67.4,
         "mmlu_pro": 85.8,
         "gpqa_diamond": 83.9,
-        "humaneval_plus": 88.7
+        "simpleqa": 60.2,
+        "ruler": 94.8,
+        "ifeval": 89.2,
+        "bfcl": 82.1,
+        "humaneval_plus": 88.7,
+        "healthbench": 62.0
       }
     },
     {
@@ -119,9 +213,15 @@
       "price_out": 15.0,
       "scores": {
         "bsr": 74.6,
+        "swe_bench_verified": 69.1,
         "mmlu_pro": 86.6,
         "gpqa_diamond": 85.3,
-        "humaneval_plus": 87.2
+        "simpleqa": 62.8,
+        "ruler": 83.4,
+        "ifeval": 86.5,
+        "bfcl": 81.4,
+        "humaneval_plus": 87.2,
+        "healthbench": 56.9
       }
     },
     {
@@ -135,9 +235,15 @@
       "price_out": 1.1,
       "scores": {
         "bsr": 68.3,
+        "swe_bench_verified": 66.0,
         "mmlu_pro": 83.7,
         "gpqa_diamond": 74.9,
-        "humaneval_plus": 86.0
+        "simpleqa": 44.2,
+        "ruler": 78.5,
+        "ifeval": 86.8,
+        "bfcl": 80.5,
+        "humaneval_plus": 86.0,
+        "healthbench": 49.6
       }
     },
     {
@@ -151,9 +257,15 @@
       "price_out": 0.88,
       "scores": {
         "bsr": 66.8,
+        "swe_bench_verified": 61.8,
         "mmlu_pro": 83.0,
         "gpqa_diamond": 77.5,
-        "humaneval_plus": 84.1
+        "simpleqa": 41.5,
+        "ruler": 84.2,
+        "ifeval": 88.9,
+        "bfcl": 81.8,
+        "humaneval_plus": 84.1,
+        "healthbench": 48.2
       }
     },
     {
@@ -167,9 +279,15 @@
       "price_out": 2.5,
       "scores": {
         "bsr": 63.5,
+        "swe_bench_verified": 65.8,
         "mmlu_pro": 81.1,
         "gpqa_diamond": 75.1,
-        "humaneval_plus": 85.4
+        "simpleqa": 46.1,
+        "ruler": 79.0,
+        "ifeval": 87.4,
+        "bfcl": 86.7,
+        "humaneval_plus": 85.4,
+        "healthbench": 47.0
       }
     },
     {
@@ -183,9 +301,15 @@
       "price_out": 0.6,
       "scores": {
         "bsr": 55.9,
+        "swe_bench_verified": 51.4,
         "mmlu_pro": 80.5,
         "gpqa_diamond": 69.8,
-        "humaneval_plus": 79.3
+        "simpleqa": 38.9,
+        "ruler": 86.1,
+        "ifeval": 85.2,
+        "bfcl": 76.8,
+        "humaneval_plus": 79.3,
+        "healthbench": 44.5
       }
     },
     {
@@ -199,9 +323,15 @@
       "price_out": 2.0,
       "scores": {
         "bsr": 54.2,
+        "swe_bench_verified": 56.2,
         "mmlu_pro": 77.2,
         "gpqa_diamond": 57.1,
-        "humaneval_plus": 80.6
+        "simpleqa": 36.4,
+        "ruler": 76.8,
+        "ifeval": 86.1,
+        "bfcl": 79.2,
+        "humaneval_plus": 80.6,
+        "healthbench": 41.8
       }
     },
     {
@@ -215,9 +345,15 @@
       "price_out": 0.5,
       "scores": {
         "bsr": 65.0,
+        "swe_bench_verified": 58.6,
         "mmlu_pro": 80.3,
         "gpqa_diamond": 78.2,
-        "humaneval_plus": 83.5
+        "simpleqa": 43.0,
+        "ruler": 77.4,
+        "ifeval": 85.6,
+        "bfcl": 78.4,
+        "humaneval_plus": 83.5,
+        "healthbench": 52.8
       }
     },
     {
@@ -231,9 +367,15 @@
       "price_out": 2.5,
       "scores": {
         "bsr": 62.7,
+        "swe_bench_verified": 57.9,
         "mmlu_pro": 80.9,
         "gpqa_diamond": 78.3,
-        "humaneval_plus": 82.0
+        "simpleqa": 45.8,
+        "ruler": 91.2,
+        "ifeval": 88.0,
+        "bfcl": 80.1,
+        "humaneval_plus": 82.0,
+        "healthbench": 51.4
       }
     }
   ]

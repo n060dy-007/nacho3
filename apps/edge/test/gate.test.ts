@@ -70,6 +70,10 @@ describe("helpers", () => {
     expect(isPublicPage("/benchmarks/")).toBe(true);
     expect(isPublicPage("/benchmarks.txt")).toBe(true);
     expect(isPublicPage("/benchmarks/__next.page.txt")).toBe(true);
+    expect(isPublicPage("/occupations")).toBe(true);
+    expect(isPublicPage("/occupations/")).toBe(true);
+    expect(isPublicPage("/occupations.txt")).toBe(true);
+    expect(isPublicPage("/occupations/__next.page.txt")).toBe(true);
     expect(isPublicPage("/privacy")).toBe(true);
     expect(isPublicPage("/privacy.txt")).toBe(true);
     expect(isPublicPage("/")).toBe(false);

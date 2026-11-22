@@ -25,6 +25,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
       - run: npx tsc --noEmit   # after build: needs Next's generated route types
 

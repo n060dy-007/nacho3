@@ -1,0 +1,495 @@
+{
+  "updated": "2026-11-22",
+  "taxonomy": "O*NET-SOC (U.S. Department of Labor)",
+  "occupations": [
+    {
+      "id": "software-developer",
+      "title": "Software Developer",
+      "soc": "15-1252.00",
+      "family": "Software & Engineering",
+      "summary": "Write, debug, and refactor production code across multi-file repositories and automated toolchains.",
+      "digitalShare": "High",
+      "tasks": [
+        "Modify existing modules and write regression unit tests across repositories",
+        "Trace stack failures, diagnose root causes, and fix build or runtime bugs",
+        "Invoke shell, Git, and API schemas accurately during multi-step debugging"
+      ],
+      "weights": {
+        "swe_bench_verified": 35,
+        "bsr": 20,
+        "bfcl": 15,
+        "humaneval_plus": 15,
+        "ruler": 10,
+        "ifeval": 5
+      },
+      "recommendedBenchmarks": ["swe-bench-pro", "terminal-bench", "aider-polyglot", "livecodebench"],
+      "minContext": 200000,
+      "blindSpots": "Public code benchmarks miss architectural taste, live incident triage, team conventions, and non-Python legacy stacks."
+    },
+    {
+      "id": "data-scientist",
+      "title": "Data Scientist",
+      "soc": "15-2051.00",
+      "family": "Software & Engineering",
+      "summary": "Turn messy datasets into statistical models, experiments, and reproducible analysis pipelines.",
+      "digitalShare": "High",
+      "tasks": [
+        "Clean tabular records, derive statistical features, and validate assumptions",
+        "Translate quantitative word problems into Python, SQL, or R scripts",
+        "Debug data pipeline bugs and interpret scientific hypotheses"
+      ],
+      "weights": {
+        "bsr": 25,
+        "gpqa_diamond": 20,
+        "humaneval_plus": 20,
+        "swe_bench_verified": 15,
+        "ruler": 10,
+        "bfcl": 10
+      },
+      "recommendedBenchmarks": ["bigcodebench", "livebench", "bbeh", "ruler"],
+      "minContext": 128000,
+      "blindSpots": "Static benchmarks rarely test dirty schemas, silent data leakage, or domain-specific metric trade-offs."
+    },
+    {
+      "id": "infosec-analyst",
+      "title": "Information Security Analyst",
+      "soc": "15-1212.00",
+      "family": "Software & Engineering",
+      "summary": "Audit systems, correlate long security logs, patch vulnerabilities, and automate defensive tooling.",
+      "digitalShare": "High",
+      "tasks": [
+        "Correlate anomalies across long incident logs, packet captures, and audit trails",
+        "Inspect source patches for security regressions and misconfigurations",
+        "Automate triage playbooks with structured API and CLI tool calls"
+      ],
+      "weights": {
+        "swe_bench_verified": 25,
+        "bfcl": 20,
+        "ruler": 20,
+        "bsr": 15,
+        "simpleqa": 10,
+        "ifeval": 10
+      },
+      "recommendedBenchmarks": ["terminal-bench", "agentdojo", "wmdp", "harmbench"],
+      "minContext": 200000,
+      "blindSpots": "Standard QA suites miss zero-day binary analysis, adversarial evasion, and live cloud IAM complexity."
+    },
+    {
+      "id": "mechanical-engineer",
+      "title": "Mechanical Engineer",
+      "soc": "17-2141.00",
+      "family": "Software & Engineering",
+      "summary": "Analyze physical systems, thermal and structural constraints, and technical specifications.",
+      "digitalShare": "Medium",
+      "tasks": [
+        "Apply physics, thermodynamics, and materials formulas to multi-step designs",
+        "Verify tolerances, load limits, and failure modes across technical specs",
+        "Script parametric calculations and parse dense engineering handbooks"
+      ],
+      "weights": {
+        "gpqa_diamond": 35,
+        "bsr": 30,
+        "mmlu_pro": 15,
+        "ruler": 10,
+        "humaneval_plus": 10
+      },
+      "recommendedBenchmarks": ["mmmu-pro", "frontiermath", "hle", "bbeh"],
+      "minContext": 128000,
+      "blindSpots": "Text benchmarks do not measure 3D CAD geometry intuition, shop-floor manufacturability, or physical hardware testing."
+    },
+    {
+      "id": "web-ux-designer",
+      "title": "Web & Digital Interface Designer",
+      "soc": "15-1255.00",
+      "family": "Software & Engineering",
+      "summary": "Build accessible interfaces, design tokens, and front-end components under strict visual and markup rules.",
+      "digitalShare": "High",
+      "tasks": [
+        "Follow exact CSS, ARIA, layout, and schema constraints in generated components",
+        "Debug interactive front-end state and browser rendering issues",
+        "Coordinate component libraries, copy rules, and tool-driven asset workflows"
+      ],
+      "weights": {
+        "ifeval": 30,
+        "swe_bench_verified": 25,
+        "humaneval_plus": 15,
+        "bfcl": 15,
+        "mmlu_pro": 10,
+        "ruler": 5
+      },
+      "recommendedBenchmarks": ["mmmu-pro", "osworld", "ifbench", "core-web-vitals"],
+      "minContext": 128000,
+      "blindSpots": "Code and format checks do not score visual taste, motion polish, or usability testing with real people."
+    },
+    {
+      "id": "physician",
+      "title": "General Internal Medicine Physician",
+      "soc": "29-1216.00",
+      "family": "Healthcare & Life Sciences",
+      "summary": "Synthesize complex patient histories, differential diagnoses, and evidence-based care plans safely.",
+      "digitalShare": "Medium",
+      "tasks": [
+        "Assess clinical scenarios for red flags, triage urgency, and diagnostic follow-up",
+        "Communicate uncertainties clearly while avoiding hallucinated medical claims",
+        "Connect pathophysiology, pharmacology, and clinical guidelines"
+      ],
+      "weights": {
+        "healthbench": 40,
+        "simpleqa": 20,
+        "gpqa_diamond": 20,
+        "mmlu_pro": 15,
+        "ifeval": 5
+      },
+      "recommendedBenchmarks": ["healthbench", "simpleqa", "gpqa-diamond", "mmmu-pro"],
+      "minContext": 128000,
+      "blindSpots": "AI scores never replace physical exams, EHR workflow integration, local formulary rules, or clinical liability."
+    },
+    {
+      "id": "registered-nurse",
+      "title": "Registered Nurse",
+      "soc": "29-1141.00",
+      "family": "Healthcare & Life Sciences",
+      "summary": "Manage triage guidance, care coordination notes, patient education, and safety checklists.",
+      "digitalShare": "Medium",
+      "tasks": [
+        "Identify clinical escalation signs and deliver clear patient-facing instructions",
+        "Follow structured charting, handoff templates, and protocol constraints",
+        "Review longitudinal patient notes without missing subtle status shifts"
+      ],
+      "weights": {
+        "healthbench": 45,
+        "ifeval": 20,
+        "simpleqa": 15,
+        "mmlu_pro": 10,
+        "ruler": 10
+      },
+      "recommendedBenchmarks": ["healthbench", "ifeval", "simpleqa", "truthfulqa"],
+      "minContext": 128000,
+      "blindSpots": "Benchmarks exclude bedside assessment, patient rapport, medication barcoding, and real-time vital sign interpretation."
+    },
+    {
+      "id": "medical-scientist",
+      "title": "Medical & Research Scientist",
+      "soc": "19-1042.00",
+      "family": "Healthcare & Life Sciences",
+      "summary": "Evaluate experimental biology, review literature, and design clinical or wet-lab studies.",
+      "digitalShare": "High",
+      "tasks": [
+        "Solve graduate-level molecular biology, biochemistry, and biostatistics problems",
+        "Trace claims across lengthy manuscripts, protocols, and supplementary tables",
+        "Check factual accuracy against published findings without inventing citations"
+      ],
+      "weights": {
+        "gpqa_diamond": 30,
+        "healthbench": 25,
+        "bsr": 15,
+        "ruler": 15,
+        "simpleqa": 15
+      },
+      "recommendedBenchmarks": ["gpqa-diamond", "hle", "healthbench", "nolima"],
+      "minContext": 200000,
+      "blindSpots": "Multiple-choice science tests cannot evaluate wet-lab execution, assay troubleshooting, or novel hypothesis quality."
+    },
+    {
+      "id": "pharmacist",
+      "title": "Pharmacist",
+      "soc": "29-1051.00",
+      "family": "Healthcare & Life Sciences",
+      "summary": "Verify dosing, screen drug-drug interactions, and counsel patients using precise factual recall.",
+      "digitalShare": "Medium",
+      "tasks": [
+        "Catch contraindications, renal dose adjustments, and safety warnings",
+        "Abstain or verify rather than guess exact drug facts and interaction rules",
+        "Format counseling sheets and insurance prior-authorization summaries cleanly"
+      ],
+      "weights": {
+        "healthbench": 35,
+        "simpleqa": 25,
+        "gpqa_diamond": 15,
+        "mmlu_pro": 15,
+        "ifeval": 10
+      },
+      "recommendedBenchmarks": ["healthbench", "simpleqa", "mmlu-pro", "ifbench"],
+      "minContext": 128000,
+      "blindSpots": "General medical tests under-weight regional regulatory schedules, compounding math edge cases, and live dispensing checks."
+    },
+    {
+      "id": "lawyer",
+      "title": "Lawyer",
+      "soc": "23-1011.00",
+      "family": "Legal & Compliance",
+      "summary": "Analyze lengthy contracts, spot distant clauses, check precedents, and draft constrained filings.",
+      "digitalShare": "High",
+      "tasks": [
+        "Cross-reference definitions, carve-outs, and exceptions across long case files",
+        "Avoid fabricated citations or misstated rules when drafting legal memos",
+        "Apply statutory and jurisdictional logic under strict formatting requirements"
+      ],
+      "weights": {
+        "ruler": 30,
+        "simpleqa": 25,
+        "mmlu_pro": 20,
+        "bsr": 15,
+        "ifeval": 10
+      },
+      "recommendedBenchmarks": ["nolima", "ruler", "simpleqa", "browsecomp"],
+      "minContext": 200000,
+      "blindSpots": "Public tests omit jurisdiction-specific case law freshness, negotiation judgment, and privilege protections."
+    },
+    {
+      "id": "paralegal",
+      "title": "Paralegal & Legal Assistant",
+      "soc": "23-2011.00",
+      "family": "Legal & Compliance",
+      "summary": "Index discovery bundles, summarize depositions, and enforce strict court and compliance templates.",
+      "digitalShare": "High",
+      "tasks": [
+        "Extract dates, entities, and contradictions across large discovery packets",
+        "Populate exact filing templates, privilege logs, and exhibit indexes",
+        "Check record facts and query document databases accurately"
+      ],
+      "weights": {
+        "ruler": 35,
+        "ifeval": 25,
+        "simpleqa": 20,
+        "mmlu_pro": 10,
+        "bfcl": 10
+      },
+      "recommendedBenchmarks": ["ruler", "nolima", "ifeval", "gaia"],
+      "minContext": 200000,
+      "blindSpots": "Standard evals rarely grade multi-PDF OCR noise, Bates numbering accuracy, or court-by-court local rules."
+    },
+    {
+      "id": "financial-analyst",
+      "title": "Financial & Investment Analyst",
+      "soc": "13-2051.00",
+      "family": "Finance & Management",
+      "summary": "Extract figures from filings, run quantitative comparisons, and verify numbers without guessing.",
+      "digitalShare": "High",
+      "tasks": [
+        "Synthesize footnotes, risk factors, and tables from 10-K and earnings filings",
+        "Compute multi-step ratios, sensitivity tables, and valuation logic accurately",
+        "Verify factual claims and call market or spreadsheet tools reliably"
+      ],
+      "weights": {
+        "ruler": 25,
+        "bsr": 25,
+        "simpleqa": 20,
+        "mmlu_pro": 15,
+        "bfcl": 10,
+        "ifeval": 5
+      },
+      "recommendedBenchmarks": ["gaia", "browsecomp", "ruler", "livebench"],
+      "minContext": 200000,
+      "blindSpots": "Offline models lack live market feeds, GAAP/IFRS restatement judgment, and proprietary consensus models."
+    },
+    {
+      "id": "accountant",
+      "title": "Accountant & Auditor",
+      "soc": "13-2011.00",
+      "family": "Finance & Management",
+      "summary": "Reconcile ledgers, enforce strict reporting formats, and verify rule compliance across records.",
+      "digitalShare": "High",
+      "tasks": [
+        "Check multi-step numeric reconciliations and tax or audit calculations",
+        "Produce deterministic tables, JSON, and structured workpaper outputs",
+        "Cross-check policy exceptions and supporting invoices across long ledgers"
+      ],
+      "weights": {
+        "bsr": 30,
+        "ifeval": 25,
+        "ruler": 20,
+        "simpleqa": 15,
+        "bfcl": 10
+      },
+      "recommendedBenchmarks": ["ifeval", "ifbench", "gaia", "ruler"],
+      "minContext": 200000,
+      "blindSpots": "Static tests do not cover year-by-year tax code updates, ERP permissions, or physical inventory sampling."
+    },
+    {
+      "id": "product-manager",
+      "title": "IT Project & Product Manager",
+      "soc": "15-1299.09",
+      "family": "Finance & Management",
+      "summary": "Turn scattered user threads and engineering constraints into clear specs, roadmaps, and API plans.",
+      "digitalShare": "High",
+      "tasks": [
+        "Synthesize interview transcripts, bug threads, and metrics docs into specs",
+        "Write tightly scoped acceptance criteria and structured release checklists",
+        "Coordinate issue-tracker tools and evaluate technical feasibility trade-offs"
+      ],
+      "weights": {
+        "ruler": 25,
+        "ifeval": 20,
+        "bsr": 20,
+        "bfcl": 15,
+        "mmlu_pro": 10,
+        "swe_bench_verified": 10
+      },
+      "recommendedBenchmarks": ["gaia", "ifbench", "tau-bench", "ruler"],
+      "minContext": 200000,
+      "blindSpots": "Benchmarks cannot judge stakeholder alignment, taste on what to cut, or customer discovery intuition."
+    },
+    {
+      "id": "management-analyst",
+      "title": "Management Analyst",
+      "soc": "13-1111.00",
+      "family": "Finance & Management",
+      "summary": "Diagnose operational bottlenecks across long briefs and structure executive recommendations.",
+      "digitalShare": "High",
+      "tasks": [
+        "Analyze quantitative tradeoffs, cost models, and process constraints",
+        "Distill dense organizational reports and interviews without losing detail",
+        "Deliver slide-ready tables and memos matching exact executive briefs"
+      ],
+      "weights": {
+        "bsr": 25,
+        "ruler": 25,
+        "mmlu_pro": 20,
+        "simpleqa": 15,
+        "ifeval": 15
+      },
+      "recommendedBenchmarks": ["browsecomp", "gaia", "nolima", "livebench"],
+      "minContext": 200000,
+      "blindSpots": "Public tests do not capture organizational politics, change-management risk, or bespoke client interviews."
+    },
+    {
+      "id": "technical-writer",
+      "title": "Technical Writer",
+      "soc": "27-3042.00",
+      "family": "Writing, Media & Education",
+      "summary": "Turn source code and long engineering specs into accurate, rule-compliant developer docs.",
+      "digitalShare": "High",
+      "tasks": [
+        "Adhere strictly to house style guides, Markdown schemas, and length limits",
+        "Read real source files and diffs to document flags, defaults, and errors accurately",
+        "Cross-check factual API behavior across long reference manuals"
+      ],
+      "weights": {
+        "ifeval": 35,
+        "ruler": 20,
+        "mmlu_pro": 15,
+        "swe_bench_verified": 15,
+        "simpleqa": 15
+      },
+      "recommendedBenchmarks": ["ifeval", "ifbench", "ruler", "bigcodebench"],
+      "minContext": 200000,
+      "blindSpots": "Constraint checks miss narrative clarity, example selection, and whether prose is bloated or concise."
+    },
+    {
+      "id": "journalist",
+      "title": "News Analyst & Journalist",
+      "soc": "27-3023.00",
+      "family": "Writing, Media & Education",
+      "summary": "Fact-check claims strictly, mine long public records, and draft copy under tight editorial rules.",
+      "digitalShare": "High",
+      "tasks": [
+        "Verify factual claims and abstain cleanly instead of inventing quotes or dates",
+        "Locate buried names, sums, and timelines inside large document dumps",
+        "Draft headlines, summaries, and structured data extractions to exact specs"
+      ],
+      "weights": {
+        "simpleqa": 35,
+        "ruler": 25,
+        "mmlu_pro": 15,
+        "ifeval": 15,
+        "bsr": 10
+      },
+      "recommendedBenchmarks": ["simpleqa", "browsecomp", "nolima", "truthfulqa"],
+      "minContext": 200000,
+      "blindSpots": "Models without live verification risk stale cutoff facts and miss primary-source interviewing or news judgment."
+    },
+    {
+      "id": "secondary-teacher",
+      "title": "Secondary School Teacher",
+      "soc": "25-2031.00",
+      "family": "Writing, Media & Education",
+      "summary": "Build accurate lesson plans, differentiated exercises, and clear explanations across school subjects.",
+      "digitalShare": "Medium",
+      "tasks": [
+        "Generate breadth-accurate explanations across humanities, math, and science",
+        "Format rubrics, quizzes, and reading-level adaptations to strict instructions",
+        "Verify textbook facts and grade multi-step student reasoning fairly"
+      ],
+      "weights": {
+        "mmlu_pro": 25,
+        "ifeval": 25,
+        "simpleqa": 20,
+        "bsr": 15,
+        "gpqa_diamond": 15
+      },
+      "recommendedBenchmarks": ["mmlu-pro", "ifeval", "simpleqa", "gsm8k"],
+      "minContext": 128000,
+      "blindSpots": "Content tests do not capture classroom pacing, pedagogical warmth, or diagnosing student misconceptions live."
+    },
+    {
+      "id": "marketing-manager",
+      "title": "Marketing Manager",
+      "soc": "11-2021.00",
+      "family": "Marketing, People & Operations",
+      "summary": "Coordinate multi-channel campaigns, enforce brand voice constraints, and connect analytics tools.",
+      "digitalShare": "High",
+      "tasks": [
+        "Follow exact character limits, brand guidelines, and structured CMS fields",
+        "Query CRM, ad-spend, and attribution tools via structured function calls",
+        "Review campaign briefs and audience research without fabricated stats"
+      ],
+      "weights": {
+        "ifeval": 30,
+        "mmlu_pro": 20,
+        "bfcl": 20,
+        "simpleqa": 15,
+        "ruler": 15
+      },
+      "recommendedBenchmarks": ["ifbench", "browsecomp", "gaia", "lmarena"],
+      "minContext": 128000,
+      "blindSpots": "Format and tool metrics miss brand differentiation, creative hook strength, and audience timing."
+    },
+    {
+      "id": "customer-service",
+      "title": "Customer Service Representative",
+      "soc": "43-4051.00",
+      "family": "Marketing, People & Operations",
+      "summary": "Execute policy-compliant refunds and lookups across CRM tools with strict tone and accuracy.",
+      "digitalShare": "High",
+      "tasks": [
+        "Call account, order, and ticketing APIs reliably across multi-turn chats",
+        "Obey strict company eligibility rules, escalation scripts, and reply formats",
+        "Quote exact policy facts rather than guessing exceptions"
+      ],
+      "weights": {
+        "bfcl": 35,
+        "ifeval": 30,
+        "simpleqa": 20,
+        "mmlu_pro": 10,
+        "ruler": 5
+      },
+      "recommendedBenchmarks": ["tau-bench", "bfcl", "ifeval", "agentdojo"],
+      "minContext": 128000,
+      "blindSpots": "Mocked tool environments under-test de-escalation empathy, billing edge cases, and fraud resistance."
+    },
+    {
+      "id": "hr-specialist",
+      "title": "Human Resources Specialist",
+      "soc": "13-1071.00",
+      "family": "Marketing, People & Operations",
+      "summary": "Screen policy manuals, standardize job rubrics, and process employee workflows consistently.",
+      "digitalShare": "High",
+      "tasks": [
+        "Follow structured interview scorecards, handbook rules, and compliance forms",
+        "Compare candidates and policies across long handbooks and packets",
+        "Verify benefit and labor rules cleanly without inventing policy clauses"
+      ],
+      "weights": {
+        "ifeval": 30,
+        "ruler": 25,
+        "mmlu_pro": 20,
+        "simpleqa": 15,
+        "bfcl": 10
+      },
+      "recommendedBenchmarks": ["ifeval", "ruler", "agentdojo", "harmbench"],
+      "minContext": 128000,
+      "blindSpots": "Automated scores cannot vet bias fairness, state-by-state employment law, or sensitive interpersonal conflicts."
+    }
+  ]
+}
