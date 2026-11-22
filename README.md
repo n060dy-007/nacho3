@@ -1,28 +1,37 @@
-# Baking Soda (NaCHO3.org)
+# Baking Soda (`NaCHO3.org`)
 
-Baking Soda publishes benchmark scores for AI models. Every model gets the same tests, prompts, and settings, and each score is published alongside them at [nacho3.org](https://nacho3.org).
+Baking Soda is an open source tool to create your personal AI benchmark scores. Explore occupation-weighted rankings, inspect historical reference standards, or run your own private evaluation suites locally via [nacho3.org](https://nacho3.org).
 
-Status: proof of concept. The repo is private, and the public site shows a "coming soon" page while access rolls out in stages.
+Status: proof of concept. During Ring 0 rollout, `/occupations`, `/benchmarks`, and `/privacy` are public while `/` shows the coming-soon waitlist gate.
 
 ## Layout
 
 ```
-apps/web/       Next.js site, exported as static files
-apps/edge/      Cloudflare Worker that serves the site behind a Flagship feature flag
-data/           leaderboard.json and benchmarks.json (directory data; leaderboard scores are sample values for now)
-docs/           rollout.md, the staged-launch runbook
+apps/web/       Next.js 16 static web app (Flexoki + Paper Mono theme)
+apps/edge/      Cloudflare Worker + Flagship gate + waitlist API (D1 + Turnstile)
+runner/         Zero-dependency Python 3.9+ CLI harness for running local evals
+data/           benchmarks.json (62 benchmarks), occupations.json (21 O*NET roles), leaderboard.json (sample scores)
+docs/           rollout.md, waitlist.md, and runner.md
 ```
-
-Planned and not started: `runner/`, a Python harness that runs the benchmarks and writes `data/`.
 
 ## Develop
 
 ```sh
-cd apps/web && npm install && npm run dev        # site on localhost:3000
-cd apps/edge && npm install && npm test           # gate unit tests
+cd apps/web && npm ci && npm test && npm run dev    # unit tests + local dev server
+cd apps/edge && npm ci && npm test                   # Worker gate & waitlist unit tests
+PYTHONPATH=runner python3 -m unittest discover -s runner/tests -v
 ```
 
-Rollout and deployment steps are in [docs/rollout.md](docs/rollout.md).
+### Runner Quickstart
+
+```sh
+PYTHONPATH=runner python3 -m baking_soda list-occupations
+PYTHONPATH=runner python3 -m baking_soda init --occupation software-developer --out suite.json --tasks custom_tasks.jsonl
+PYTHONPATH=runner python3 -m baking_soda run --suite suite.json --tasks custom_tasks.jsonl --model mock:strong --model mock:fast --out results.json
+PYTHONPATH=runner python3 -m baking_soda score --suite suite.json --results results.json
+```
+
+Load any generated `results.json` file directly in the browser on `https://nacho3.org/occupations` ("Load results.json") without uploading prompts or scores to any server. See [docs/runner.md](docs/runner.md) and [docs/rollout.md](docs/rollout.md) for details.
 
 ## Licensing
 

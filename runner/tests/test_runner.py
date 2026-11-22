@@ -1,0 +1,153 @@
+"""Unit and end-to-end CLI tests for Baking Soda runner."""
+
+from __future__ import annotations
+
+import io
+import json
+from contextlib import redirect_stdout
+from pathlib import Path
+import tempfile
+import unittest
+
+from baking_soda.cli import find_repo_root, main
+from baking_soda.graders import grade_response
+from baking_soda.scoring import normalize_weights, score_models
+
+REPO_ROOT = find_repo_root(Path(__file__).resolve().parent)
+DATA_DIR = REPO_ROOT / "data"
+
+
+class GradersTest(unittest.TestCase):
+    def test_exact_grader(self) -> None:
+        ok, _ = grade_response(" VERIFY ", {"grader": "exact", "expected": "verify"})
+        self.assertTrue(ok)
+        fail, _ = grade_response("GUESS", {"grader": "exact", "expected": "VERIFY"})
+        self.assertFalse(fail)
+
+    def test_contains_grader(self) -> None:
+        ok, _ = grade_response("Use TLS 1.3 with HMAC", {"grader": "contains", "expected": ["tls", "hmac"]})
+        self.assertTrue(ok)
+        fail, msg = grade_response("Use TLS", {"grader": "contains", "expected": ["tls", "hmac"]})
+        self.assertFalse(fail)
+        self.assertIn("hmac", msg)
+
+    def test_regex_grader(self) -> None:
+        ok, _ = grade_response("SOC 23-1011.00 confirmed", {"grader": "regex", "pattern": r"\d{2}-\d{4}\.\d{2}"})
+        self.assertTrue(ok)
+        fail, _ = grade_response("none", {"grader": "regex", "pattern": r"^\d+$"})
+        self.assertFalse(fail)
+
+    def test_number_grader(self) -> None:
+        ok, _ = grade_response("Total cost is $1,250.50 USD.", {"grader": "number", "expected": 1250.5, "tolerance": 0.01})
+        self.assertTrue(ok)
+        fail, _ = grade_response("Total is 99", {"grader": "number", "expected": 100, "tolerance": 0.1})
+        self.assertFalse(fail)
+
+    def test_json_keys_grader_with_fenced_block(self) -> None:
+        text = "Here you go:\n```json\n{\"summary\": \"ok\", \"risks\": [], \"next_action\": \"ship\"}\n```"
+        ok, _ = grade_response(
+            text,
+            {"grader": "json_keys", "expected_keys": ["summary", "risks", "next_action"]},
+        )
+        self.assertTrue(ok)
+        fail, _ = grade_response("{\"summary\": \"ok\"}", {"grader": "json_keys", "expected_keys": ["risks"]})
+        self.assertFalse(fail)
+
+
+class ScoringParityTest(unittest.TestCase):
+    def test_matches_ts_engine_across_occupations(self) -> None:
+        lb = json.loads((DATA_DIR / "leaderboard.json").read_text(encoding="utf-8"))
+        occs = json.loads((DATA_DIR / "occupations.json").read_text(encoding="utf-8"))["occupations"]
+        by_id = {o["id"]: o for o in occs}
+
+        dev_ranked = score_models(lb["models"], lb["benchmarks"], by_id["software-developer"]["weights"])
+        self.assertEqual(dev_ranked[0]["id"], "claude-sonnet-4-5")
+        self.assertEqual(dev_ranked[0]["rank_delta"], 3)
+
+        lawyer_ranked = score_models(lb["models"], lb["benchmarks"], by_id["lawyer"]["weights"])
+        self.assertEqual(lawyer_ranked[0]["id"], "gemini-2-5-pro")
+        self.assertEqual(lawyer_ranked[0]["rank_delta"], 2)
+
+        physician_ranked = score_models(lb["models"], lb["benchmarks"], by_id["physician"]["weights"])
+        self.assertEqual(physician_ranked[0]["id"], "gpt-5")
+        self.assertEqual(physician_ranked[0]["rank_delta"], 0)
+
+        norm = normalize_weights(by_id["lawyer"]["weights"], lb["benchmarks"])
+        self.assertAlmostEqual(sum(norm.values()), 1.0, places=6)
+
+
+class CliEndToEndTest(unittest.TestCase):
+    def test_init_run_and_score_end_to_end(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            suite_path = tmp_path / "suite.json"
+            tasks_path = tmp_path / "custom_tasks.jsonl"
+            results_path = tmp_path / "results.json"
+            records_path = tmp_path / "run_records.jsonl"
+
+            rc = main(
+                [
+                    "--data-dir",
+                    str(DATA_DIR),
+                    "init",
+                    "--occupation",
+                    "lawyer",
+                    "--out",
+                    str(suite_path),
+                    "--tasks",
+                    str(tasks_path),
+                ]
+            )
+            self.assertEqual(rc, 0)
+            self.assertTrue(suite_path.is_file())
+            self.assertTrue(tasks_path.is_file())
+
+            rc = main(
+                [
+                    "--data-dir",
+                    str(DATA_DIR),
+                    "run",
+                    "--suite",
+                    str(suite_path),
+                    "--tasks",
+                    str(tasks_path),
+                    "--model",
+                    "mock:strong",
+                    "--model",
+                    "mock:fast",
+                    "--out",
+                    str(results_path),
+                    "--records",
+                    str(records_path),
+                ]
+            )
+            self.assertEqual(rc, 0)
+            results = json.loads(results_path.read_text(encoding="utf-8"))
+            self.assertEqual(results["sample"], False)
+            self.assertEqual(len(results["models"]), 2)
+            self.assertEqual(results["meta"]["recordCount"], 6)
+            self.assertIn("custom_eval", results["models"][0]["scores"])
+
+            records = [json.loads(line) for line in records_path.read_text(encoding="utf-8").splitlines() if line]
+            self.assertEqual(len(records), 6)
+            self.assertEqual(len(records[0]["prompt_sha256"]), 64)
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main(
+                    [
+                        "--data-dir",
+                        str(DATA_DIR),
+                        "score",
+                        "--suite",
+                        str(suite_path),
+                        "--results",
+                        str(DATA_DIR / "leaderboard.json"),
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            self.assertIn("Gemini 2.5 Pro", buf.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

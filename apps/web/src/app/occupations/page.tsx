@@ -31,8 +31,14 @@ export default function OccupationsPage() {
             <a href="#scores" className="hover:text-ink">
               Personal scores
             </a>
+            <a href="#compare" className="hover:text-ink">
+              Compare
+            </a>
             <a href="#value" className="hover:text-ink">
               Score vs. cost
+            </a>
+            <a href="#matrix" className="hover:text-ink">
+              All 21 roles
             </a>
             <a href="#method" className="hover:text-ink">
               Method
@@ -107,10 +113,11 @@ export default function OccupationsPage() {
                 </p>
               </div>
               <div>
-                <h3 className="font-semibold text-ink">3. Honest coverage limits</h3>
+                <h3 className="font-semibold text-ink">3. Private local runner</h3>
                 <p className="mt-1">
-                  Every role brief lists what benchmarks cannot measure, such as physical exams, client negotiation, or
-                  private codebase habits. Use suite.json to add local tests for those gaps.
+                  Every role brief lists what public benchmarks miss. Use <code>suite.json</code> with the open-source
+                  Python runner (<code>runner/</code> in the repository, <code>docs/runner.md</code>) to score private
+                  tasks and load <code>results.json</code> above without uploading any prompts.
                 </p>
               </div>
             </div>

@@ -4,12 +4,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  blendOccupationWeights,
+  buildOccupationMatrix,
   buildOccupationSuiteJson,
+  compareModelsForWeights,
   computeBlendedPrice,
   decodeProfileParams,
   encodeProfileParams,
+  estimateMonthlyCost,
   filterPersonalModels,
   normalizeWeights,
+  parseLocalResultsJson,
   roleWeightsMap,
   scoreModelsForWeights,
   type OccupationProfile,
@@ -82,11 +87,8 @@ describe("scoring math", () => {
     const ranked = scoreModelsForWeights(toyModels, toyBenchmarks, { a: 10, b: 90 });
     assert.equal(ranked[0].id, "m2");
     assert.ok(Math.abs(ranked[0].personalScore - 91.5) < 1e-9);
-    // General weights: a=0.6, b=0.4 -> Alpha=74, Beta=74 -> Beta wins tie on lower blendedPrice ($2 vs $7).
-    // Wait: test distinct general rank vs personal rank clearly:
     const gamma = ranked.find((m) => m.id === "m3");
     assert.ok(gamma);
-    // Gamma lacks b, so its present active weight renormalizes to a=100% -> 80.0
     assert.equal(gamma.coverage.scored, 1);
     assert.equal(gamma.coverage.active, 2);
     assert.ok(Math.abs(gamma.personalScore - 80) < 1e-9);
@@ -98,9 +100,8 @@ describe("scoring math", () => {
       assert.equal(m.personalScore, 0);
     }
 
-    // With weight heavily on a (90/10): Alpha = 86 (gen #2 if price tie breaks or let's adjust test):
-    const mA: ScoreModel = { ...toyModels[0], scores: { a: 80, b: 60 } }; // gen 72
-    const mB: ScoreModel = { ...toyModels[1], scores: { a: 60, b: 95 } }; // gen 74 (#1 general)
+    const mA: ScoreModel = { ...toyModels[0], scores: { a: 80, b: 60 } };
+    const mB: ScoreModel = { ...toyModels[1], scores: { a: 60, b: 95 } };
     const shifted = scoreModelsForWeights([mA, mB], toyBenchmarks, { a: 90, b: 10 });
     assert.equal(shifted[0].id, "m1");
     assert.equal(shifted[0].generalRank, 2);
@@ -125,15 +126,60 @@ describe("scoring math", () => {
   });
 });
 
-describe("URL profile serialization and suite export", () => {
-  it("round-trips preset role, custom weights, and filters", () => {
-    const qsPreset = encodeProfileParams(
+describe("hybrid role blending, head-to-head comparison, matrix, and monthly cost", () => {
+  it("blends primary and secondary occupation weights and clamps percentages", () => {
+    const dev = occupationsRaw.occupations.find((o) => o.id === "software-developer")!;
+    const pm = occupationsRaw.occupations.find((o) => o.id === "product-manager")!;
+
+    const zeroBlend = blendOccupationWeights(dev, pm, 0, leaderboardRaw.benchmarks);
+    assert.deepEqual(zeroBlend, roleWeightsMap(dev, leaderboardRaw.benchmarks));
+
+    const thirtyBlend = blendOccupationWeights(dev, pm, 30, leaderboardRaw.benchmarks);
+    assert.equal(thirtyBlend.swe_bench_verified, Math.round(0.7 * 35 + 0.3 * 10));
+    assert.equal(thirtyBlend.ruler, Math.round(0.7 * 10 + 0.3 * 25));
+
+    const clampedHigh = blendOccupationWeights(dev, pm, 80, leaderboardRaw.benchmarks);
+    assert.deepEqual(clampedHigh, blendOccupationWeights(dev, pm, 50, leaderboardRaw.benchmarks));
+  });
+
+  it("computes head-to-head benchmark swings summing identically to scoreDiff and monthly cost", () => {
+    const dev = occupationsRaw.occupations.find((o) => o.id === "software-developer")!;
+    const weights = roleWeightsMap(dev, leaderboardRaw.benchmarks);
+    const ranked = scoreModelsForWeights(leaderboardRaw.models, leaderboardRaw.benchmarks, weights);
+    const sonnet = ranked[0];
+    const deepseek = ranked.find((m) => m.id === "deepseek-v3-1")!;
+
+    const cmp = compareModelsForWeights(sonnet, deepseek, leaderboardRaw.benchmarks, weights);
+    const swingSum = cmp.swings.reduce((acc, s) => acc + s.weightedSwing, 0);
+    assert.ok(Math.abs(swingSum - cmp.scoreDiff) < 1e-6);
+    assert.ok(Math.abs(cmp.swings[0].weightedSwing) >= Math.abs(cmp.swings[1].weightedSwing));
+    assert.equal(estimateMonthlyCost(6, 15), 90);
+  });
+
+  it("builds a complete 21-occupation matrix with valid winners and margins", () => {
+    const matrix = buildOccupationMatrix(leaderboardRaw.models, leaderboardRaw.benchmarks, occupationsRaw.occupations);
+    assert.equal(matrix.length, 21);
+    for (const row of matrix) {
+      assert.ok(row.leader);
+      assert.ok(row.bestOpen);
+      assert.ok(row.bestValue);
+      assert.ok(row.margin >= 0);
+      assert.equal(row.topWeights.length, 3);
+    }
+  });
+});
+
+describe("URL profile serialization, local results import, and suite export", () => {
+  it("round-trips preset role, hybrid blend, custom weights, and filters", () => {
+    const dev = occupationsRaw.occupations.find((o) => o.id === "software-developer")!;
+    const pm = occupationsRaw.occupations.find((o) => o.id === "product-manager")!;
+
+    const qsBlended = encodeProfileParams(
       {
-        roleId: "lawyer",
-        weights: roleWeightsMap(
-          occupationsRaw.occupations.find((o) => o.id === "lawyer"),
-          leaderboardRaw.benchmarks,
-        ),
+        roleId: "software-developer",
+        weights: blendOccupationWeights(dev, pm, 30, leaderboardRaw.benchmarks),
+        blendRoleId: "product-manager",
+        blendPct: 30,
         access: "open",
         maxPrice: 3,
         minContext: 200000,
@@ -141,15 +187,17 @@ describe("URL profile serialization and suite export", () => {
       occupationsRaw.occupations,
       leaderboardRaw.benchmarks,
     );
-    assert.ok(qsPreset.includes("role=lawyer"));
-    assert.ok(!qsPreset.includes("&w="));
+    assert.ok(qsBlended.includes("role=software-developer"));
+    assert.ok(qsBlended.includes("blend=product-manager%3A30"));
+    assert.ok(!qsBlended.includes("&w="));
 
-    const decoded = decodeProfileParams(qsPreset, occupationsRaw.occupations, leaderboardRaw.benchmarks);
-    assert.equal(decoded.roleId, "lawyer");
-    assert.equal(decoded.access, "open");
-    assert.equal(decoded.maxPrice, 3);
-    assert.equal(decoded.minContext, 200000);
-    assert.equal(decoded.weights.ruler, 30);
+    const decodedBlend = decodeProfileParams(qsBlended, occupationsRaw.occupations, leaderboardRaw.benchmarks);
+    assert.equal(decodedBlend.roleId, "software-developer");
+    assert.equal(decodedBlend.blendRoleId, "product-manager");
+    assert.equal(decodedBlend.blendPct, 30);
+    assert.equal(decodedBlend.access, "open");
+    assert.equal(decodedBlend.maxPrice, 3);
+    assert.equal(decodedBlend.minContext, 200000);
 
     const custom = decodeProfileParams(
       "?role=custom&w=bsr:80,ifeval:20,bogus:50&open=0",
@@ -161,6 +209,43 @@ describe("URL profile serialization and suite export", () => {
     assert.equal(custom.weights.bsr, 80);
     assert.equal(custom.weights.ifeval, 20);
     assert.equal("bogus" in custom.weights, false);
+  });
+
+  it("parses valid runner results.json with extra custom benchmarks and rejects malformed files", () => {
+    const validPayload = JSON.stringify({
+      updated: "2026-11-22",
+      meta: { suiteName: "private-legal", runnerVersion: "0.1.0", recordCount: 4 },
+      benchmarks: [{ id: "private_eval", name: "Private Legal", short: "PrivLegal", category: "Custom", weight: 0.25 }],
+      models: [
+        {
+          id: "mock-strong",
+          name: "Mock Strong",
+          provider: "Mock",
+          open: true,
+          released: "2026-11",
+          context: 200000,
+          price_in: 0.5,
+          price_out: 1.5,
+          scores: { bsr: 82.0, private_eval: 100.0, unlisted_metric: 75.0 },
+        },
+      ],
+    });
+    const ok = parseLocalResultsJson(validPayload, leaderboardRaw.benchmarks);
+    assert.equal(ok.ok, true);
+    if (ok.ok) {
+      assert.equal(ok.data.models.length, 1);
+      assert.equal(ok.data.meta.suiteName, "private-legal");
+      assert.ok(ok.data.benchmarks.some((b) => b.id === "private_eval" && b.weight === 0.25));
+      assert.ok(ok.data.benchmarks.some((b) => b.id === "unlisted_metric" && b.category === "Custom"));
+    }
+
+    assert.equal(parseLocalResultsJson("{bad", leaderboardRaw.benchmarks).ok, false);
+    assert.equal(parseLocalResultsJson("{}", leaderboardRaw.benchmarks).ok, false);
+    assert.equal(
+      parseLocalResultsJson(JSON.stringify({ models: [{ id: "x", scores: { bsr: "bad" } }] }), leaderboardRaw.benchmarks)
+        .ok,
+      false,
+    );
   });
 
   it("exports normalized suite.json with directory metadata", () => {
@@ -177,10 +262,11 @@ describe("URL profile serialization and suite export", () => {
     const parsed = JSON.parse(json) as {
       occupation: string;
       soc: string;
-      benchmarks: Array<{ id: string; weight: number }>;
+      benchmarks: Array<{ id: string; scoreKey: string; weight: number }>;
     };
     assert.equal(parsed.occupation, "Lawyer");
     assert.equal(parsed.soc, "23-1011.00");
+    assert.ok(parsed.benchmarks[0].scoreKey);
     const total = parsed.benchmarks.reduce((acc, b) => acc + b.weight, 0);
     assert.ok(Math.abs(total - 1) < 0.002);
   });

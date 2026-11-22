@@ -1,10 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { getDomains, type BenchmarkStatus, type DirectoryBenchmark } from "@/lib/benchmarks";
 
 type SortBy = "newest" | "oldest" | "name" | "domain";
 type StatusFilter = "all" | BenchmarkStatus;
+
+function subscribeDirSearch(cb: () => void) {
+  window.addEventListener("popstate", cb);
+  return () => window.removeEventListener("popstate", cb);
+}
+
+const getDirSearchSnapshot = () => window.location.search;
+const getDirSearchServerSnapshot = () => "";
 
 const STATUS_LABEL: Record<BenchmarkStatus, string> = {
   dynamic: "Dynamic",
@@ -25,7 +33,13 @@ const STATUS_STYLE: Record<BenchmarkStatus, string> = {
 const control = "h-9 rounded-md bg-card px-3 text-sm shadow-border outline-none focus:shadow-border-hover";
 
 export default function BenchmarkDirectory({ benchmarks }: { benchmarks: DirectoryBenchmark[] }) {
-  const [query, setQuery] = useState("");
+  const urlSearch = useSyncExternalStore(subscribeDirSearch, getDirSearchSnapshot, getDirSearchServerSnapshot);
+  const [queryOverride, setQueryOverride] = useState<{ forSearch: string; value: string } | null>(null);
+  const urlQuery = useMemo(() => {
+    const q = new URLSearchParams(urlSearch.startsWith("?") ? urlSearch.slice(1) : urlSearch).get("q");
+    return q ?? "";
+  }, [urlSearch]);
+  const query = queryOverride && queryOverride.forSearch === urlSearch ? queryOverride.value : urlQuery;
   const [domain, setDomain] = useState("all");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [sort, setSort] = useState<SortBy>("newest");
@@ -127,7 +141,7 @@ export default function BenchmarkDirectory({ benchmarks }: { benchmarks: Directo
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => setQueryOverride({ forSearch: urlSearch, value: e.target.value })}
           placeholder="Search by name, creator, domain, metric, or harness"
           aria-label="Search benchmarks"
           className={`${control} w-full sm:w-80`}

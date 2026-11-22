@@ -1,21 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import ScoreVsCost, { valueFinding } from "@/components/ScoreVsCost";
 import type { DirectoryBenchmark } from "@/lib/benchmarks";
 import type { Benchmark, Model, RankedModel } from "@/lib/data";
 import { getOccupationFamilies } from "@/lib/occupations";
 import {
+  blendOccupationWeights,
+  buildOccupationMatrix,
   buildOccupationSuiteJson,
+  compareModelsForWeights,
   CUSTOM_ROLE_ID,
   decodeProfileParams,
   encodeProfileParams,
+  estimateMonthlyCost,
   filterPersonalModels,
   normalizeWeights,
+  parseLocalResultsJson,
   roleWeightsMap,
   scoreModelsForWeights,
   type AccessFilter,
+  type LocalResultsOverlay,
   type OccupationProfile,
   type PersonalRankedModel,
   type ProfileState,
@@ -24,10 +30,25 @@ import {
 type SortKey = "rank" | "rankDelta" | "name" | "personalScore" | "blendedPrice" | "context" | string;
 type Sort = { key: SortKey; dir: 1 | -1 };
 
+type SavedProfile = {
+  id: string;
+  name: string;
+  roleId: string;
+  blendRoleId: string | null;
+  blendPct: number;
+  weights: Record<string, number>;
+  access: AccessFilter;
+  maxPrice: number | null;
+  minContext: number | null;
+};
+
 const URL_EVENT = "nacho3-occupation-url";
+const PROFILES_KEY = "nacho3-saved-profiles";
+const PROFILES_EVENT = "nacho3-profiles-change";
 const ASCENDING_FIRST = new Set<SortKey>(["name", "rank", "blendedPrice"]);
 const fmtCtx = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000}M` : `${Math.round(n / 1000)}K`);
 const fmtPrice = (n: number) => `$${n.toFixed(2)}`;
+const fmtUsd = (n: number) => (n >= 100 ? `$${Math.round(n).toLocaleString("en-US")}` : `$${n.toFixed(2)}`);
 const control = "h-9 rounded-md bg-card px-3 text-sm shadow-border outline-none focus:shadow-border-hover";
 
 function subscribeSearch(cb: () => void) {
@@ -41,6 +62,34 @@ function subscribeSearch(cb: () => void) {
 
 const getSearchSnapshot = () => window.location.search;
 const getSearchServerSnapshot = () => "";
+
+function subscribeProfiles(cb: () => void) {
+  window.addEventListener("storage", cb);
+  window.addEventListener(PROFILES_EVENT, cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener(PROFILES_EVENT, cb);
+  };
+}
+
+function getProfilesSnapshot(): string {
+  try {
+    return localStorage.getItem(PROFILES_KEY) ?? "[]";
+  } catch {
+    return "[]";
+  }
+}
+
+const getProfilesServerSnapshot = () => "[]";
+
+function persistSavedProfiles(profiles: SavedProfile[]) {
+  try {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+  } catch {
+    // Ignore storage errors in restricted browsing contexts.
+  }
+  window.dispatchEvent(new Event(PROFILES_EVENT));
+}
 
 function SortTh({
   k,
@@ -98,21 +147,64 @@ export default function OccupationScorer({
   directoryBenchmarks: DirectoryBenchmark[];
 }) {
   const urlSearch = useSyncExternalStore(subscribeSearch, getSearchSnapshot, getSearchServerSnapshot);
+  const savedProfilesRaw = useSyncExternalStore(
+    subscribeProfiles,
+    getProfilesSnapshot,
+    getProfilesServerSnapshot,
+  );
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [override, setOverride] = useState<{ forSearch: string; profile: ProfileState } | null>(null);
   const [roleQuery, setRoleQuery] = useState("");
   const [familyFilter, setFamilyFilter] = useState("all");
+  const [matrixFamily, setMatrixFamily] = useState("all");
   const [showAllCols, setShowAllCols] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [sort, setSort] = useState<Sort>({ key: "personalScore", dir: -1 });
+  const [profileNameInput, setProfileNameInput] = useState("");
+  const [compareAId, setCompareAId] = useState<string | null>(null);
+  const [compareBId, setCompareBId] = useState<string | null>(null);
+  const [monthlyMillions, setMonthlyMillions] = useState<number>(15);
+  const [localOverlay, setLocalOverlay] = useState<{ fileName: string; data: LocalResultsOverlay } | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const activeModels = useMemo(() => (localOverlay ? localOverlay.data.models : models), [localOverlay, models]);
+  const activeCatalog = useMemo(
+    () => (localOverlay ? localOverlay.data.benchmarks : benchmarks),
+    [localOverlay, benchmarks],
+  );
 
   const profile = useMemo(
     () =>
       override && override.forSearch === urlSearch
         ? override.profile
-        : decodeProfileParams(urlSearch, occupations, benchmarks, "software-developer"),
-    [override, urlSearch, occupations, benchmarks],
+        : decodeProfileParams(urlSearch, occupations, activeCatalog, "software-developer"),
+    [override, urlSearch, occupations, activeCatalog],
   );
+
+  const effectiveWeights = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const b of activeCatalog) {
+      if (typeof profile.weights[b.id] === "number") {
+        out[b.id] = profile.weights[b.id];
+      } else if (localOverlay && b.weight > 0) {
+        out[b.id] = Math.round(b.weight * 100);
+      } else {
+        out[b.id] = 0;
+      }
+    }
+    return out;
+  }, [activeCatalog, profile.weights, localOverlay]);
+
+  const savedProfiles = useMemo<SavedProfile[]>(() => {
+    try {
+      const parsed = JSON.parse(savedProfilesRaw);
+      return Array.isArray(parsed) ? (parsed as SavedProfile[]) : [];
+    } catch {
+      return [];
+    }
+  }, [savedProfilesRaw]);
 
   const families = useMemo(() => getOccupationFamilies(occupations), [occupations]);
   const directoryById = useMemo(
@@ -122,6 +214,13 @@ export default function OccupationScorer({
   const selectedRole = useMemo(
     () => occupations.find((o) => o.id === profile.roleId),
     [occupations, profile.roleId],
+  );
+  const blendRole = useMemo(
+    () =>
+      selectedRole && profile.blendRoleId && profile.blendRoleId !== selectedRole.id
+        ? occupations.find((o) => o.id === profile.blendRoleId)
+        : undefined,
+    [occupations, selectedRole, profile.blendRoleId],
   );
 
   const visibleOccupations = useMemo(() => {
@@ -146,7 +245,7 @@ export default function OccupationScorer({
 
   function commitUrlProfile(next: ProfileState) {
     setCopiedLink(false);
-    const nextSearch = encodeProfileParams(next, occupations, benchmarks);
+    const nextSearch = encodeProfileParams(next, occupations, activeCatalog);
     setOverride({ forSearch: nextSearch, profile: next });
     try {
       window.history.replaceState(null, "", `${window.location.pathname}${nextSearch}${window.location.hash}`);
@@ -156,18 +255,65 @@ export default function OccupationScorer({
     }
   }
 
-  function selectRole(role: OccupationProfile) {
+  function selectRole(role: OccupationProfile, scrollToPicker = false) {
+    const nextBlend = role.id === profile.blendRoleId ? null : profile.blendRoleId;
+    const blendTarget = nextBlend ? occupations.find((o) => o.id === nextBlend) : undefined;
+    const pct = blendTarget ? (profile.blendPct > 0 ? profile.blendPct : 25) : 0;
+    const weights =
+      blendTarget && pct > 0
+        ? blendOccupationWeights(role, blendTarget, pct, activeCatalog)
+        : roleWeightsMap(role, activeCatalog);
     commitUrlProfile({
       ...profile,
       roleId: role.id,
-      weights: roleWeightsMap(role, benchmarks),
+      blendRoleId: blendTarget ? blendTarget.id : null,
+      blendPct: pct,
+      weights,
     });
+    if (scrollToPicker) {
+      document.getElementById("picker")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 
   function selectCustomRole() {
     commitUrlProfile({
       ...profile,
       roleId: CUSTOM_ROLE_ID,
+      blendRoleId: null,
+      blendPct: 0,
+      weights: effectiveWeights,
+    });
+  }
+
+  function setSecondaryBlend(targetId: string) {
+    if (!selectedRole) return;
+    if (!targetId) {
+      commitUrlProfile({
+        ...profile,
+        blendRoleId: null,
+        blendPct: 0,
+        weights: roleWeightsMap(selectedRole, activeCatalog),
+      });
+      return;
+    }
+    const secondary = occupations.find((o) => o.id === targetId);
+    if (!secondary) return;
+    const pct = profile.blendPct > 0 ? profile.blendPct : 25;
+    commitUrlProfile({
+      ...profile,
+      blendRoleId: secondary.id,
+      blendPct: pct,
+      weights: blendOccupationWeights(selectedRole, secondary, pct, activeCatalog),
+    });
+  }
+
+  function updateBlendPct(nextPct: number) {
+    if (!selectedRole || !blendRole) return;
+    const clamped = Math.max(5, Math.min(50, Math.round(nextPct)));
+    updateLocalProfile({
+      ...profile,
+      blendPct: clamped,
+      weights: blendOccupationWeights(selectedRole, blendRole, clamped, activeCatalog),
     });
   }
 
@@ -175,7 +321,7 @@ export default function OccupationScorer({
     const clamped = Number.isFinite(val) ? Math.max(0, Math.min(100, Math.round(val))) : 0;
     updateLocalProfile({
       ...profile,
-      weights: { ...profile.weights, [benchmarkId]: clamped },
+      weights: { ...effectiveWeights, [benchmarkId]: clamped },
     });
   }
 
@@ -183,19 +329,22 @@ export default function OccupationScorer({
     if (!selectedRole) return;
     commitUrlProfile({
       ...profile,
-      weights: roleWeightsMap(selectedRole, benchmarks),
+      blendRoleId: null,
+      blendPct: 0,
+      weights: roleWeightsMap(selectedRole, activeCatalog),
     });
   }
 
   function setEqualWeights() {
     const equal: Record<string, number> = {};
-    for (const b of benchmarks) equal[b.id] = 10;
-    updateLocalProfile({ ...profile, weights: equal });
+    for (const b of activeCatalog) equal[b.id] = 10;
+    updateLocalProfile({ ...profile, blendRoleId: null, blendPct: 0, weights: equal });
   }
 
   async function copyShareLink() {
-    const nextSearch = encodeProfileParams(profile, occupations, benchmarks);
-    commitUrlProfile(profile);
+    const toEncode: ProfileState = { ...profile, weights: effectiveWeights };
+    const nextSearch = encodeProfileParams(toEncode, occupations, activeCatalog);
+    commitUrlProfile(toEncode);
     try {
       const url = `${window.location.origin}${window.location.pathname}${nextSearch}`;
       await navigator.clipboard.writeText(url);
@@ -207,11 +356,15 @@ export default function OccupationScorer({
   }
 
   function downloadSuite() {
+    const label =
+      selectedRole && blendRole && profile.blendPct > 0
+        ? `${selectedRole.title} (${100 - profile.blendPct}%) + ${blendRole.title} (${profile.blendPct}%)`
+        : (selectedRole?.title ?? "Custom role");
     const suiteText = buildOccupationSuiteJson(
-      selectedRole?.title ?? "Custom role",
+      label,
       selectedRole?.soc ?? null,
-      profile.weights,
-      benchmarks,
+      effectiveWeights,
+      activeCatalog,
       directoryById,
     );
     const blob = new Blob([suiteText], { type: "application/json" });
@@ -223,15 +376,73 @@ export default function OccupationScorer({
     URL.revokeObjectURL(url);
   }
 
-  const shares = useMemo(() => normalizeWeights(profile.weights, benchmarks), [profile.weights, benchmarks]);
+  function saveCurrentProfile(e: React.FormEvent) {
+    e.preventDefault();
+    const rawName = profileNameInput.trim();
+    const defaultName = selectedRole
+      ? blendRole && profile.blendPct > 0
+        ? `${selectedRole.title} + ${blendRole.title}`
+        : selectedRole.title
+      : "Custom mix";
+    const name = rawName || defaultName;
+    const nextEntry: SavedProfile = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      roleId: profile.roleId,
+      blendRoleId: profile.blendRoleId,
+      blendPct: profile.blendPct,
+      weights: { ...effectiveWeights },
+      access: profile.access,
+      maxPrice: profile.maxPrice,
+      minContext: profile.minContext,
+    };
+    persistSavedProfiles([nextEntry, ...savedProfiles.slice(0, 9)]);
+    setProfileNameInput("");
+  }
+
+  function loadSavedProfile(saved: SavedProfile) {
+    commitUrlProfile({
+      roleId: saved.roleId,
+      blendRoleId: saved.blendRoleId,
+      blendPct: saved.blendPct,
+      weights: { ...saved.weights },
+      access: saved.access,
+      maxPrice: saved.maxPrice,
+      minContext: saved.minContext,
+    });
+  }
+
+  function deleteSavedProfile(id: string) {
+    persistSavedProfiles(savedProfiles.filter((p) => p.id !== id));
+  }
+
+  async function handleResultsFile(file: File | undefined) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const res = parseLocalResultsJson(text, benchmarks);
+      if (!res.ok) {
+        setLocalError(res.error);
+        return;
+      }
+      setLocalError(null);
+      setLocalOverlay({ fileName: file.name, data: res.data });
+      setCompareAId(null);
+      setCompareBId(null);
+    } catch {
+      setLocalError("Could not read the selected file.");
+    }
+  }
+
+  const shares = useMemo(() => normalizeWeights(effectiveWeights, activeCatalog), [effectiveWeights, activeCatalog]);
   const totalRawWeight = useMemo(
-    () => benchmarks.reduce((sum, b) => sum + (profile.weights[b.id] ?? 0), 0),
-    [benchmarks, profile.weights],
+    () => activeCatalog.reduce((sum, b) => sum + (effectiveWeights[b.id] ?? 0), 0),
+    [activeCatalog, effectiveWeights],
   );
 
   const rankedAll = useMemo(
-    () => scoreModelsForWeights(models, benchmarks, profile.weights),
-    [models, benchmarks, profile.weights],
+    () => scoreModelsForWeights(activeModels, activeCatalog, effectiveWeights),
+    [activeModels, activeCatalog, effectiveWeights],
   );
 
   const filteredModels = useMemo(
@@ -255,20 +466,20 @@ export default function OccupationScorer({
   }, [filteredModels, sort]);
 
   const activeBenchmarks = useMemo(() => {
-    const weighted = benchmarks
+    const weighted = activeCatalog
       .filter((b) => shares[b.id] > 0)
       .sort((a, b) => shares[b.id] - shares[a.id]);
-    if (showAllCols) return benchmarks;
-    return weighted.length > 0 ? weighted : benchmarks.slice(0, 5);
-  }, [benchmarks, shares, showAllCols]);
+    if (showAllCols) return activeCatalog;
+    return weighted.length > 0 ? weighted : activeCatalog.slice(0, 5);
+  }, [activeCatalog, shares, showAllCols]);
 
   const bestInCols = useMemo(() => {
     const pool = filteredModels.length > 0 ? filteredModels : rankedAll;
     const out: Record<string, number> = {
-      personalScore: Math.max(...pool.map((m) => m.personalScore)),
+      personalScore: pool.length > 0 ? Math.max(...pool.map((m) => m.personalScore)) : 0,
     };
     for (const b of activeBenchmarks) {
-      out[b.id] = Math.max(...pool.map((m) => m.scores[b.id] ?? 0));
+      out[b.id] = pool.length > 0 ? Math.max(...pool.map((m) => m.scores[b.id] ?? 0)) : 0;
     }
     return out;
   }, [filteredModels, rankedAll, activeBenchmarks]);
@@ -277,8 +488,41 @@ export default function OccupationScorer({
   const bestOpen = filteredModels.find((m) => m.open);
   const bestValue =
     filteredModels.length > 0
-      ? [...filteredModels].sort((a, b) => b.personalScore / b.blendedPrice - a.personalScore / a.blendedPrice)[0]
+      ? [...filteredModels].sort((a, b) => {
+          const va = a.blendedPrice > 0 ? a.personalScore / a.blendedPrice : a.personalScore;
+          const vb = b.blendedPrice > 0 ? b.personalScore / b.blendedPrice : b.personalScore;
+          return vb - va;
+        })[0]
       : undefined;
+
+  const comparePool = filteredModels.length >= 2 ? filteredModels : rankedAll;
+  const effectiveA = useMemo(
+    () => comparePool.find((m) => m.id === compareAId) ?? comparePool[0],
+    [comparePool, compareAId],
+  );
+  const effectiveB = useMemo(() => {
+    if (!effectiveA) return undefined;
+    const picked = comparePool.find((m) => m.id === compareBId && m.id !== effectiveA.id);
+    if (picked) return picked;
+    return comparePool.find((m) => m.open && m.id !== effectiveA.id) ?? comparePool.find((m) => m.id !== effectiveA.id) ?? effectiveA;
+  }, [comparePool, compareBId, effectiveA]);
+
+  const comparison = useMemo(
+    () =>
+      effectiveA && effectiveB
+        ? compareModelsForWeights(effectiveA, effectiveB, activeCatalog, effectiveWeights)
+        : null,
+    [effectiveA, effectiveB, activeCatalog, effectiveWeights],
+  );
+
+  const matrixRows = useMemo(
+    () => buildOccupationMatrix(activeModels, activeCatalog, occupations),
+    [activeModels, activeCatalog, occupations],
+  );
+  const filteredMatrixRows = useMemo(
+    () => (matrixFamily === "all" ? matrixRows : matrixRows.filter((r) => r.occupation.family === matrixFamily)),
+    [matrixRows, matrixFamily],
+  );
 
   const chartModels = useMemo<RankedModel[]>(
     () =>
@@ -298,6 +542,12 @@ export default function OccupationScorer({
 
   const formatDelta = (d: number) => (d > 0 ? `+${d} vs general` : d < 0 ? `${d} vs general` : "Same as general rank");
 
+  const activeHeading = selectedRole
+    ? blendRole && profile.blendPct > 0
+      ? `${100 - profile.blendPct}% ${selectedRole.title} + ${profile.blendPct}% ${blendRole.title}`
+      : selectedRole.title
+    : "Custom weights";
+
   return (
     <>
       <section id="picker" className="mx-auto max-w-7xl scroll-mt-4 px-4 py-10 sm:px-6">
@@ -305,20 +555,73 @@ export default function OccupationScorer({
           <div>
             <h2 className="text-xl font-semibold tracking-tight">1. Choose an occupation or custom weights</h2>
             <p className="text-sm text-muted">
-              Select a role mapped to O*NET-SOC tasks, then adjust the benchmark sliders for your daily workload.
+              Select an O*NET-SOC role, blend a second specialty if needed, and tune benchmark weights for your daily
+              work.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={selectCustomRole}
-            aria-pressed={profile.roleId === CUSTOM_ROLE_ID}
-            className={`h-9 cursor-pointer rounded-md px-3 text-xs shadow-border ${
-              profile.roleId === CUSTOM_ROLE_ID ? "bg-ink font-semibold text-paper" : "bg-card text-ink hover:shadow-border-hover"
-            }`}
-          >
-            Custom weights
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              aria-label="Load local results.json file"
+              onChange={(e) => {
+                void handleResultsFile(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="h-9 cursor-pointer rounded-md bg-card px-3 text-xs text-accent shadow-border hover:shadow-border-hover"
+            >
+              Load results.json
+            </button>
+            <button
+              type="button"
+              onClick={selectCustomRole}
+              aria-pressed={profile.roleId === CUSTOM_ROLE_ID}
+              className={`h-9 cursor-pointer rounded-md px-3 text-xs shadow-border ${
+                profile.roleId === CUSTOM_ROLE_ID
+                  ? "bg-ink font-semibold text-paper"
+                  : "bg-card text-ink hover:shadow-border-hover"
+              }`}
+            >
+              Custom weights
+            </button>
+          </div>
         </div>
+
+        {localError && (
+          <div role="alert" className="mb-4 rounded-md border border-error/40 bg-card px-3 py-2 text-xs text-error">
+            {localError}
+          </div>
+        )}
+
+        {localOverlay && (
+          <div
+            role="status"
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-accent/40 bg-card px-3 py-2 text-xs"
+          >
+            <span className="text-ink">
+              <strong>Local run active:</strong> {localOverlay.fileName} ({localOverlay.data.models.length} models across{" "}
+              {localOverlay.data.benchmarks.length} tests
+              {localOverlay.data.meta.recordCount ? `, ${localOverlay.data.meta.recordCount} run records` : ""}; stays
+              in your browser only).
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setLocalOverlay(null);
+                setLocalError(null);
+              }}
+              className="cursor-pointer text-accent hover:underline"
+            >
+              Revert to sample data
+            </button>
+          </div>
+        )}
 
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <input
@@ -383,7 +686,7 @@ export default function OccupationScorer({
         )}
 
         <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
-          <article className="flex flex-col rounded-[10px] bg-card p-5 shadow-border">
+          <article className="flex min-w-0 flex-col rounded-[10px] bg-card p-5 shadow-border">
             {selectedRole ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -394,6 +697,53 @@ export default function OccupationScorer({
                 </div>
                 <h3 className="mt-2 text-lg font-semibold">{selectedRole.title}</h3>
                 <p className="mt-1 text-sm text-muted">{selectedRole.summary}</p>
+
+                <div className="mt-4 rounded-md bg-paper p-3 text-xs shadow-border">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label htmlFor="blend-role-select" className="font-semibold text-ink">
+                      Blend a second role
+                    </label>
+                    {blendRole && (
+                      <span className="tabular-nums text-accent">
+                        {100 - profile.blendPct}% {selectedRole.title} + {profile.blendPct}% {blendRole.title}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <select
+                      id="blend-role-select"
+                      value={blendRole?.id ?? ""}
+                      onChange={(e) => setSecondaryBlend(e.target.value)}
+                      className="h-8 min-w-0 w-full flex-1 rounded bg-card px-2 text-xs shadow-border outline-none sm:w-auto"
+                    >
+                      <option value="">None (100% {selectedRole.title})</option>
+                      {occupations
+                        .filter((o) => o.id !== selectedRole.id)
+                        .map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.title} ({o.soc})
+                          </option>
+                        ))}
+                    </select>
+                    {blendRole && (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="range"
+                          min={10}
+                          max={50}
+                          step={5}
+                          value={profile.blendPct}
+                          onChange={(e) => updateBlendPct(Number(e.target.value))}
+                          aria-label="Secondary role blend percentage"
+                          className="h-1.5 w-24 cursor-pointer accent-[var(--accent)]"
+                        />
+                        <span className="w-9 text-right font-semibold tabular-nums text-accent">
+                          {profile.blendPct}%
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
 
                 <h4 className="mt-5 text-xs font-semibold text-quiet">Core AI-evaluated tasks</h4>
                 <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs text-muted">
@@ -412,13 +762,14 @@ export default function OccupationScorer({
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {selectedRole.recommendedBenchmarks.map((recId) => {
                       const entry = directoryById.get(recId);
+                      const label = entry ? entry.name : recId;
                       return (
                         <Link
                           key={recId}
-                          href="/benchmarks#directory"
+                          href={`/benchmarks?q=${encodeURIComponent(label)}#directory`}
                           className="rounded bg-paper px-2 py-1 text-ink shadow-border hover:text-accent"
                         >
-                          {entry ? entry.name : recId} →
+                          {label} →
                         </Link>
                       );
                     })}
@@ -447,13 +798,13 @@ export default function OccupationScorer({
             )}
           </article>
 
-          <section aria-label="Benchmark weights" className="rounded-[10px] bg-card p-5 shadow-border">
+          <section aria-label="Benchmark weights" className="min-w-0 rounded-[10px] bg-card p-5 shadow-border">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-semibold">Benchmark weights</h3>
                 <p className="text-xs text-muted">
                   Values normalize automatically ({totalRawWeight} raw points across{" "}
-                  {benchmarks.filter((b) => shares[b.id] > 0).length} active tests).
+                  {activeCatalog.filter((b) => shares[b.id] > 0).length} active tests).
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 text-xs">
@@ -497,11 +848,14 @@ export default function OccupationScorer({
             )}
 
             <div className="mt-4 space-y-2.5">
-              {benchmarks.map((b) => {
-                const raw = profile.weights[b.id] ?? 0;
+              {activeCatalog.map((b) => {
+                const raw = effectiveWeights[b.id] ?? 0;
                 const pct = Math.round(shares[b.id] * 100);
                 return (
-                  <div key={b.id} className="grid grid-cols-[128px_1fr_76px] items-center gap-3 text-xs sm:grid-cols-[164px_1fr_84px]">
+                  <div
+                    key={b.id}
+                    className="grid grid-cols-[128px_1fr_76px] items-center gap-3 text-xs sm:grid-cols-[164px_1fr_84px]"
+                  >
                     <label htmlFor={`slider-${b.id}`} className="truncate">
                       <span className={raw > 0 ? "font-medium text-ink" : "text-quiet"}>{b.short}</span>
                       <span className="ml-1.5 hidden text-[11px] text-quiet sm:inline">{b.category}</span>
@@ -511,7 +865,7 @@ export default function OccupationScorer({
                       type="range"
                       min={0}
                       max={100}
-                      step={5}
+                      step={1}
                       value={raw}
                       onChange={(e) => updateWeight(b.id, Number(e.target.value))}
                       aria-label={`${b.name} weight`}
@@ -525,6 +879,48 @@ export default function OccupationScorer({
                 );
               })}
             </div>
+
+            <div className="mt-5 border-t border-line pt-4">
+              <form onSubmit={saveCurrentProfile} className="flex flex-wrap items-center gap-2 text-xs">
+                <input
+                  type="text"
+                  value={profileNameInput}
+                  onChange={(e) => setProfileNameInput(e.target.value)}
+                  placeholder="Save profile name (e.g. Clinical PM)"
+                  aria-label="Profile name to save"
+                  className="h-8 flex-1 rounded-md bg-paper px-2.5 text-xs shadow-border outline-none focus:shadow-border-hover"
+                />
+                <button
+                  type="submit"
+                  className="h-8 cursor-pointer rounded-md bg-paper px-3 font-medium text-ink shadow-border hover:shadow-border-hover"
+                >
+                  Save profile
+                </button>
+              </form>
+              {savedProfiles.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs">
+                  {savedProfiles.map((sp) => (
+                    <span key={sp.id} className="inline-flex items-center rounded bg-paper shadow-border">
+                      <button
+                        type="button"
+                        onClick={() => loadSavedProfile(sp)}
+                        className="cursor-pointer px-2 py-1 text-ink hover:text-accent"
+                      >
+                        {sp.name}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteSavedProfile(sp.id)}
+                        aria-label={`Delete saved profile ${sp.name}`}
+                        className="cursor-pointer border-l border-line px-1.5 py-1 text-quiet hover:text-error"
+                      >
+                        x
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
         </div>
       </section>
@@ -534,12 +930,12 @@ export default function OccupationScorer({
           <div>
             <h2 className="text-xl font-semibold tracking-tight">2. Personal model scores</h2>
             <p className="text-sm text-muted">
-              Ranked for <strong className="text-ink">{selectedRole ? selectedRole.title : "Custom weights"}</strong>.
-              Δ compares personal rank against the general Soda Score leaderboard.
+              Ranked for <strong className="text-ink">{activeHeading}</strong>. Δ compares personal rank against the
+              general Soda Score leaderboard.
             </p>
           </div>
           <p className="text-xs text-quiet">
-            {filteredModels.length} of {models.length} models shown
+            {filteredModels.length} of {activeModels.length} models shown
           </p>
         </div>
 
@@ -639,8 +1035,8 @@ export default function OccupationScorer({
             className="ml-auto h-9 cursor-pointer rounded-md bg-card px-3 text-xs text-muted shadow-border hover:text-ink"
           >
             {showAllCols
-              ? `Active tests (${benchmarks.filter((b) => shares[b.id] > 0).length || 5})`
-              : `All ${benchmarks.length} tests`}
+              ? `Active tests (${activeCatalog.filter((b) => shares[b.id] > 0).length || 5})`
+              : `All ${activeCatalog.length} tests`}
           </button>
         </div>
 
@@ -756,7 +1152,10 @@ export default function OccupationScorer({
                           ) : (
                             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                               {m.contributions.map((c) => (
-                                <div key={c.benchmarkId} className="flex items-center justify-between rounded bg-card px-2.5 py-1.5 shadow-border">
+                                <div
+                                  key={c.benchmarkId}
+                                  className="flex items-center justify-between rounded bg-card px-2.5 py-1.5 shadow-border"
+                                >
                                   <span className="font-medium text-ink">{c.short}</span>
                                   <span className="tabular-nums text-muted">
                                     {c.score !== null ? c.score.toFixed(1) : "-"} x {Math.round(c.share * 100)}% ={" "}
@@ -784,6 +1183,210 @@ export default function OccupationScorer({
         </div>
       </section>
 
+      {comparison && effectiveA && effectiveB && (
+        <section id="compare" className="mx-auto max-w-7xl scroll-mt-4 border-t border-line px-4 py-10 sm:px-6">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight">3. Head-to-head comparison &amp; monthly cost</h2>
+              <p className="text-sm text-muted">
+                Inspect why one model beats another under <strong className="text-ink">{activeHeading}</strong> and what
+                your monthly token spend looks like.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setCompareAId(comparePool[0]?.id ?? null);
+                  setCompareBId(comparePool.find((m) => m.open && m.id !== comparePool[0]?.id)?.id ?? null);
+                }}
+                className="h-8 cursor-pointer rounded-md bg-card px-2.5 text-muted shadow-border hover:text-ink"
+              >
+                #1 vs best open
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCompareAId(effectiveB.id);
+                  setCompareBId(effectiveA.id);
+                }}
+                className="h-8 cursor-pointer rounded-md bg-card px-2.5 text-muted shadow-border hover:text-ink"
+              >
+                Swap A / B
+              </button>
+            </div>
+          </div>
+
+          <div className="mb-6 flex flex-wrap items-center gap-3">
+            <div className="flex min-w-0 max-w-full items-center gap-2 text-xs">
+              <label htmlFor="compare-model-a" className="shrink-0 text-quiet">
+                Model A:
+              </label>
+              <select
+                id="compare-model-a"
+                value={effectiveA.id}
+                onChange={(e) => setCompareAId(e.target.value)}
+                className={`${control} min-w-0 max-w-full`}
+              >
+                {comparePool.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    #{m.personalRank} {m.name} ({m.personalScore.toFixed(1)})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex min-w-0 max-w-full items-center gap-2 text-xs">
+              <label htmlFor="compare-model-b" className="shrink-0 text-quiet">
+                Model B:
+              </label>
+              <select
+                id="compare-model-b"
+                value={effectiveB.id}
+                onChange={(e) => setCompareBId(e.target.value)}
+                className={`${control} min-w-0 max-w-full`}
+              >
+                {comparePool.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    #{m.personalRank} {m.name} ({m.personalScore.toFixed(1)})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="min-w-0 rounded-[10px] bg-card p-5 shadow-border">
+              <div className="flex items-baseline justify-between gap-2 border-b border-line pb-3">
+                <h3 className="font-semibold">Weighted score breakdown</h3>
+                <span
+                  className={`text-xs font-semibold tabular-nums ${
+                    comparison.scoreDiff > 0
+                      ? "text-accent"
+                      : comparison.scoreDiff < 0
+                        ? "text-warn"
+                        : "text-quiet"
+                  }`}
+                >
+                  {comparison.scoreDiff >= 0 ? "+" : ""}
+                  {comparison.scoreDiff.toFixed(2)} pts ({effectiveA.name} vs {effectiveB.name})
+                </span>
+              </div>
+
+              {comparison.swings.length === 0 ? (
+                <p className="mt-4 text-xs text-quiet">Raise at least one weight slider to compare test swings.</p>
+              ) : (
+                <div className="mt-4 space-y-2.5 text-xs">
+                  {comparison.swings.map((s) => {
+                    const maxAbs = Math.max(
+                      ...comparison.swings.map((item) => Math.abs(item.weightedSwing)),
+                      0.5,
+                    );
+                    const pctWidth = Math.min(100, Math.round((Math.abs(s.weightedSwing) / maxAbs) * 100));
+                    return (
+                      <div key={s.benchmarkId} className="grid grid-cols-[110px_1fr_72px] items-center gap-3">
+                        <div>
+                          <div className="font-medium text-ink">{s.short}</div>
+                          <div className="text-[11px] tabular-nums text-quiet">
+                            {s.scoreA !== null ? s.scoreA.toFixed(1) : "-"} vs{" "}
+                            {s.scoreB !== null ? s.scoreB.toFixed(1) : "-"} ({Math.round(s.share * 100)}%)
+                          </div>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-track" aria-hidden>
+                          <div
+                            className={`h-1.5 rounded-full ${s.weightedSwing >= 0 ? "bg-accent" : "bg-warn"}`}
+                            style={{ width: `${pctWidth}%` }}
+                          />
+                        </div>
+                        <span
+                          className={`text-right font-semibold tabular-nums ${
+                            s.weightedSwing > 0 ? "text-accent" : s.weightedSwing < 0 ? "text-warn" : "text-quiet"
+                          }`}
+                        >
+                          {s.weightedSwing >= 0 ? "+" : ""}
+                          {s.weightedSwing.toFixed(2)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0 rounded-[10px] bg-card p-5 shadow-border">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                <h3 className="font-semibold">Monthly API cost estimator</h3>
+                <div className="flex items-center gap-1.5 text-xs">
+                  {[
+                    { label: "Light (2M)", v: 2 },
+                    { label: "Daily (15M)", v: 15 },
+                    { label: "Heavy (80M)", v: 80 },
+                  ].map((preset) => (
+                    <button
+                      type="button"
+                      key={preset.v}
+                      onClick={() => setMonthlyMillions(preset.v)}
+                      aria-pressed={monthlyMillions === preset.v}
+                      className={`cursor-pointer rounded px-2 py-1 ${
+                        monthlyMillions === preset.v ? "bg-ink text-paper" : "bg-paper text-muted shadow-border hover:text-ink"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <label htmlFor="monthly-millions-input" className="text-muted">
+                  Blended monthly volume (millions of tokens, 3:1 in:out):
+                </label>
+                <input
+                  id="monthly-millions-input"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={monthlyMillions}
+                  onChange={(e) => {
+                    const num = Number(e.target.value);
+                    setMonthlyMillions(Number.isFinite(num) && num >= 0 ? num : 0);
+                  }}
+                  className="h-8 w-24 rounded bg-paper px-2 text-right tabular-nums shadow-border outline-none"
+                />
+              </div>
+
+              <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                {[effectiveA, effectiveB].map((m, idx) => {
+                  const monthly = estimateMonthlyCost(m.blendedPrice, monthlyMillions);
+                  return (
+                    <div key={`${idx}-${m.id}`} className="rounded-md bg-paper p-3 shadow-border">
+                      <dt className="text-quiet">
+                        Model {idx === 0 ? "A" : "B"}: <span className="font-semibold text-ink">{m.name}</span>
+                      </dt>
+                      <dd className="mt-2 text-lg font-semibold tabular-nums">{fmtUsd(monthly)} / mo</dd>
+                      <dd className="mt-1 tabular-nums text-muted">
+                        {fmtUsd(monthly * 12)} / yr · {fmtCtx(m.context)} ctx
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+
+              <p className="mt-4 text-xs text-muted">
+                {Math.abs(effectiveA.blendedPrice - effectiveB.blendedPrice) < 0.005
+                  ? `Both models cost the same at ${monthlyMillions}M tokens per month.`
+                  : (() => {
+                      const costA = estimateMonthlyCost(effectiveA.blendedPrice, monthlyMillions);
+                      const costB = estimateMonthlyCost(effectiveB.blendedPrice, monthlyMillions);
+                      const cheaper = costA < costB ? effectiveA : effectiveB;
+                      const diff = Math.abs(costA - costB);
+                      return `${cheaper.name} saves ${fmtUsd(diff)}/mo (${fmtUsd(diff * 12)}/yr) at ${monthlyMillions}M tokens/mo.`;
+                    })()}
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
       <section id="value" className="mx-auto max-w-7xl scroll-mt-4 border-t border-line px-4 py-12 sm:px-6">
         <h2 className="text-xl font-semibold tracking-tight">{valueFinding(chartModels)}</h2>
         <p className="mb-4 text-sm text-muted">
@@ -792,6 +1395,138 @@ export default function OccupationScorer({
         </p>
         <div className="rounded-[10px] bg-card p-4 shadow-border">
           <ScoreVsCost models={chartModels} scoreLabel="Personal Score" />
+        </div>
+      </section>
+
+      <section id="matrix" className="mx-auto max-w-7xl scroll-mt-4 border-t border-line px-4 py-10 sm:px-6">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight">4. Top models across all 21 occupations</h2>
+            <p className="text-sm text-muted">
+              Overview of #1 overall, margin over #2, best open-weights model, and top value model per O*NET role.
+            </p>
+          </div>
+          <span className="text-xs text-quiet">{filteredMatrixRows.length} roles shown</span>
+        </div>
+
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter occupation matrix by family">
+          <button
+            type="button"
+            onClick={() => setMatrixFamily("all")}
+            aria-pressed={matrixFamily === "all"}
+            className={`cursor-pointer rounded-md px-2.5 py-1 text-xs shadow-border ${
+              matrixFamily === "all" ? "bg-ink text-paper" : "bg-card text-muted hover:text-ink"
+            }`}
+          >
+            All ({occupations.length})
+          </button>
+          {families.map((f) => (
+            <button
+              type="button"
+              key={f.name}
+              onClick={() => setMatrixFamily(f.name)}
+              aria-pressed={matrixFamily === f.name}
+              className={`cursor-pointer rounded-md px-2.5 py-1 text-xs shadow-border ${
+                matrixFamily === f.name ? "bg-ink text-paper" : "bg-card text-muted hover:text-ink"
+              }`}
+            >
+              {f.name} ({f.count})
+            </button>
+          ))}
+        </div>
+
+        <div className="overflow-x-auto rounded-[10px] bg-card shadow-border">
+          <table className="w-full text-[13px]">
+            <thead className="border-b border-line text-left text-quiet">
+              <tr>
+                <th scope="col" className="px-2 py-2.5 font-normal">
+                  Occupation
+                </th>
+                <th scope="col" className="px-2 py-2.5 font-normal">
+                  O*NET
+                </th>
+                <th scope="col" className="px-2 py-2.5 font-normal">
+                  Top weights
+                </th>
+                <th scope="col" className="px-2 py-2.5 font-normal">
+                  #1 Overall
+                </th>
+                <th scope="col" className="px-2 py-2.5 text-right font-normal">
+                  Margin
+                </th>
+                <th scope="col" className="px-2 py-2.5 font-normal">
+                  #1 Open
+                </th>
+                <th scope="col" className="px-2 py-2.5 font-normal">
+                  #1 Value
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredMatrixRows.map((row) => {
+                const isSelected = profile.roleId === row.occupation.id;
+                return (
+                  <tr
+                    key={row.occupation.id}
+                    className={`border-b border-line last:border-0 hover:bg-track ${isSelected ? "bg-track/60" : ""}`}
+                  >
+                    <td className="px-2 py-2">
+                      <button
+                        type="button"
+                        onClick={() => selectRole(row.occupation, true)}
+                        className={`cursor-pointer text-left font-medium hover:underline ${
+                          isSelected ? "text-accent" : "text-ink"
+                        }`}
+                      >
+                        {row.occupation.title}
+                      </button>
+                    </td>
+                    <td className="px-2 py-2 whitespace-nowrap text-xs tabular-nums text-quiet">{row.occupation.soc}</td>
+                    <td className="px-2 py-2 text-xs text-muted">
+                      {row.topWeights.map((w) => `${w.short} ${w.pct}%`).join(", ")}
+                    </td>
+                    <td className="px-2 py-2 whitespace-nowrap">
+                      {row.leader ? (
+                        <>
+                          <span className="font-medium text-ink">{row.leader.name}</span>{" "}
+                          <span className="text-xs tabular-nums text-accent">{row.leader.personalScore.toFixed(1)}</span>
+                        </>
+                      ) : (
+                        "-"
+                      )}
+                    </td>
+                    <td className="px-2 py-2 text-right text-xs tabular-nums text-quiet">
+                      +{row.margin.toFixed(1)}
+                    </td>
+                    <td className="px-2 py-2 whitespace-nowrap">
+                      {row.bestOpen ? (
+                        <>
+                          <span className="text-ink">{row.bestOpen.name}</span>{" "}
+                          <span className="text-xs tabular-nums text-muted">
+                            {row.bestOpen.personalScore.toFixed(1)}
+                          </span>
+                        </>
+                      ) : (
+                        "-"
+                      )}
+                    </td>
+                    <td className="px-2 py-2 whitespace-nowrap">
+                      {row.bestValue ? (
+                        <>
+                          <span className="text-ink">{row.bestValue.name}</span>{" "}
+                          <span className="text-xs tabular-nums text-muted">
+                            {fmtPrice(row.bestValue.blendedPrice)}
+                          </span>
+                        </>
+                      ) : (
+                        "-"
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </section>
     </>
