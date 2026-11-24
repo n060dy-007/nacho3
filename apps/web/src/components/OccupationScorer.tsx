@@ -2,10 +2,18 @@
 
 import Link from "next/link";
 import { Fragment, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import ProfileQA from "@/components/ProfileQA";
 import ScoreVsCost, { valueFinding } from "@/components/ScoreVsCost";
 import type { DirectoryBenchmark } from "@/lib/benchmarks";
 import type { Benchmark, Model, RankedModel } from "@/lib/data";
 import { getOccupationFamilies } from "@/lib/occupations";
+import {
+  getActivePriorityServerSnapshot,
+  getActivePrioritySnapshot,
+  parseStoredPriority,
+  subscribeActivePriority,
+} from "@/lib/priorityStore";
+import type { UserProfilePriority } from "@/lib/profileInterview";
 import {
   blendOccupationWeights,
   buildOccupationMatrix,
@@ -114,9 +122,8 @@ function SortTh({
       <button
         type="button"
         onClick={() => onToggle(k)}
-        className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap hover:text-ink ${
-          active ? "text-ink" : ""
-        }`}
+        className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap hover:text-ink ${active ? "text-ink" : ""
+          }`}
       >
         {children}
         <span className={`text-[10px] ${active ? "" : "opacity-30"}`}>{active && sort.dir === 1 ? "▲" : "▼"}</span>
@@ -135,6 +142,18 @@ function getRowSortValue(m: PersonalRankedModel, key: SortKey): string | number 
   return m.scores[key] ?? -1;
 }
 
+function priorityToProfileState(priority: UserProfilePriority): ProfileState {
+  return {
+    roleId: priority.primaryRoleId,
+    blendRoleId: priority.blendRoleId,
+    blendPct: priority.blendPct,
+    weights: { ...priority.weights },
+    access: priority.constraints.access,
+    maxPrice: priority.constraints.maxPrice,
+    minContext: priority.constraints.minContext,
+  };
+}
+
 export default function OccupationScorer({
   models,
   benchmarks,
@@ -147,6 +166,11 @@ export default function OccupationScorer({
   directoryBenchmarks: DirectoryBenchmark[];
 }) {
   const urlSearch = useSyncExternalStore(subscribeSearch, getSearchSnapshot, getSearchServerSnapshot);
+  const storedPriorityRaw = useSyncExternalStore(
+    subscribeActivePriority,
+    getActivePrioritySnapshot,
+    getActivePriorityServerSnapshot,
+  );
   const savedProfilesRaw = useSyncExternalStore(
     subscribeProfiles,
     getProfilesSnapshot,
@@ -165,9 +189,12 @@ export default function OccupationScorer({
   const [profileNameInput, setProfileNameInput] = useState("");
   const [compareAId, setCompareAId] = useState<string | null>(null);
   const [compareBId, setCompareBId] = useState<string | null>(null);
-  const [monthlyMillions, setMonthlyMillions] = useState<number>(15);
+  const [monthlyOverride, setMonthlyOverride] = useState<number | null>(null);
   const [localOverlay, setLocalOverlay] = useState<{ fileName: string; data: LocalResultsOverlay } | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+
+  const storedSession = useMemo(() => parseStoredPriority(storedPriorityRaw), [storedPriorityRaw]);
+  const monthlyMillions = monthlyOverride ?? storedSession?.priority.constraints.monthlyMillionsHint ?? 15;
 
   const activeModels = useMemo(() => (localOverlay ? localOverlay.data.models : models), [localOverlay, models]);
   const activeCatalog = useMemo(
@@ -175,13 +202,13 @@ export default function OccupationScorer({
     [localOverlay, benchmarks],
   );
 
-  const profile = useMemo(
-    () =>
-      override && override.forSearch === urlSearch
-        ? override.profile
-        : decodeProfileParams(urlSearch, occupations, activeCatalog, "software-developer"),
-    [override, urlSearch, occupations, activeCatalog],
-  );
+  const profile = useMemo(() => {
+    if (override && override.forSearch === urlSearch) return override.profile;
+    if (!urlSearch && storedSession?.priority.hasSignals) {
+      return priorityToProfileState(storedSession.priority);
+    }
+    return decodeProfileParams(urlSearch, occupations, activeCatalog, "software-developer");
+  }, [override, urlSearch, storedSession, occupations, activeCatalog]);
 
   const effectiveWeights = useMemo(() => {
     const out: Record<string, number> = {};
@@ -489,10 +516,10 @@ export default function OccupationScorer({
   const bestValue =
     filteredModels.length > 0
       ? [...filteredModels].sort((a, b) => {
-          const va = a.blendedPrice > 0 ? a.personalScore / a.blendedPrice : a.personalScore;
-          const vb = b.blendedPrice > 0 ? b.personalScore / b.blendedPrice : b.personalScore;
-          return vb - va;
-        })[0]
+        const va = a.blendedPrice > 0 ? a.personalScore / a.blendedPrice : a.personalScore;
+        const vb = b.blendedPrice > 0 ? b.personalScore / b.blendedPrice : b.personalScore;
+        return vb - va;
+      })[0]
       : undefined;
 
   const comparePool = filteredModels.length >= 2 ? filteredModels : rankedAll;
@@ -548,15 +575,28 @@ export default function OccupationScorer({
       : selectedRole.title
     : "Custom weights";
 
+  function handleApplyPriority(priority: UserProfilePriority) {
+    if (!priority.hasSignals) return;
+    setMonthlyOverride(priority.constraints.monthlyMillionsHint);
+    commitUrlProfile(priorityToProfileState(priority));
+  }
+
   return (
     <>
+      <ProfileQA
+        mode="occupations"
+        occupations={occupations}
+        benchmarks={activeCatalog}
+        onApplyPriority={handleApplyPriority}
+      />
+
       <section id="picker" className="mx-auto max-w-7xl scroll-mt-4 px-4 py-10 sm:px-6">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">1. Choose an occupation or custom weights</h2>
+            <h2 className="text-xl font-semibold tracking-tight">2. Fine-tune occupation &amp; benchmark weights</h2>
             <p className="text-sm text-muted">
-              Select an O*NET-SOC role, blend a second specialty if needed, and tune benchmark weights for your daily
-              work.
+              Review or override the O*NET role match from your Q&amp;A, blend a second role, or adjust individual
+              benchmark sliders.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -582,11 +622,10 @@ export default function OccupationScorer({
               type="button"
               onClick={selectCustomRole}
               aria-pressed={profile.roleId === CUSTOM_ROLE_ID}
-              className={`h-9 cursor-pointer rounded-md px-3 text-xs shadow-border ${
-                profile.roleId === CUSTOM_ROLE_ID
-                  ? "bg-ink font-semibold text-paper"
-                  : "bg-card text-ink hover:shadow-border-hover"
-              }`}
+              className={`h-9 cursor-pointer rounded-md px-3 text-xs shadow-border ${profile.roleId === CUSTOM_ROLE_ID
+                ? "bg-ink font-semibold text-paper"
+                : "bg-card text-ink hover:shadow-border-hover"
+                }`}
             >
               Custom weights
             </button>
@@ -637,9 +676,8 @@ export default function OccupationScorer({
               type="button"
               onClick={() => setFamilyFilter("all")}
               aria-pressed={familyFilter === "all"}
-              className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs shadow-border ${
-                familyFilter === "all" ? "bg-ink text-paper" : "bg-card text-muted hover:text-ink"
-              }`}
+              className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs shadow-border ${familyFilter === "all" ? "bg-ink text-paper" : "bg-card text-muted hover:text-ink"
+                }`}
             >
               All ({occupations.length})
             </button>
@@ -649,9 +687,8 @@ export default function OccupationScorer({
                 key={f.name}
                 onClick={() => setFamilyFilter(f.name)}
                 aria-pressed={familyFilter === f.name}
-                className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs shadow-border ${
-                  familyFilter === f.name ? "bg-ink text-paper" : "bg-card text-muted hover:text-ink"
-                }`}
+                className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs shadow-border ${familyFilter === f.name ? "bg-ink text-paper" : "bg-card text-muted hover:text-ink"
+                  }`}
               >
                 {f.name} ({f.count})
               </button>
@@ -673,9 +710,8 @@ export default function OccupationScorer({
                   key={occ.id}
                   onClick={() => selectRole(occ)}
                   aria-pressed={active}
-                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-xs shadow-border transition-colors ${
-                    active ? "bg-ink text-paper" : "bg-card text-ink hover:shadow-border-hover"
-                  }`}
+                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-xs shadow-border transition-colors ${active ? "bg-ink text-paper" : "bg-card text-ink hover:shadow-border-hover"
+                    }`}
                 >
                   <span className="font-medium">{occ.title}</span>
                   <span className={`shrink-0 tabular-nums ${active ? "opacity-80" : "text-quiet"}`}>{occ.soc}</span>
@@ -928,10 +964,13 @@ export default function OccupationScorer({
       <section id="scores" className="mx-auto max-w-7xl scroll-mt-4 border-t border-line px-4 py-10 sm:px-6">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">2. Personal model scores</h2>
+            <h2 className="text-xl font-semibold tracking-tight">3. Personal model scores</h2>
             <p className="text-sm text-muted">
               Ranked for <strong className="text-ink">{activeHeading}</strong>. Δ compares personal rank against the
               general Soda Score leaderboard.
+              {storedSession?.priority.hasSignals && (
+                <span className="ml-2 font-medium text-accent">Priority from Profile Q&amp;A active.</span>
+              )}
             </p>
           </div>
           <p className="text-xs text-quiet">
@@ -981,9 +1020,8 @@ export default function OccupationScorer({
                 key={a}
                 onClick={() => updateLocalProfile({ ...profile, access: a })}
                 aria-pressed={profile.access === a}
-                className={`cursor-pointer rounded px-3 py-1 ${
-                  profile.access === a ? "bg-ink text-paper" : "text-muted hover:text-ink"
-                }`}
+                className={`cursor-pointer rounded px-3 py-1 ${profile.access === a ? "bg-ink text-paper" : "text-muted hover:text-ink"
+                  }`}
               >
                 {a === "all" ? "All" : a === "open" ? "Open weights" : "Proprietary"}
               </button>
@@ -1084,9 +1122,8 @@ export default function OccupationScorer({
                     <tr className="border-b border-line last:border-0 hover:bg-track">
                       <td className="px-2 py-2.5 text-center tabular-nums text-quiet">{m.personalRank}</td>
                       <td
-                        className={`px-2 py-2.5 text-center text-xs tabular-nums ${
-                          m.rankDelta > 0 ? "text-accent" : m.rankDelta < 0 ? "text-warn" : "text-quiet"
-                        }`}
+                        className={`px-2 py-2.5 text-center text-xs tabular-nums ${m.rankDelta > 0 ? "text-accent" : m.rankDelta < 0 ? "text-warn" : "text-quiet"
+                          }`}
                       >
                         {m.rankDelta > 0 ? `▲${m.rankDelta}` : m.rankDelta < 0 ? `▼${Math.abs(m.rankDelta)}` : "·"}
                       </td>
@@ -1109,9 +1146,8 @@ export default function OccupationScorer({
                       <td className="px-2 py-2.5">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`font-semibold tabular-nums ${
-                              m.personalScore === bestInCols.personalScore ? "text-accent" : ""
-                            }`}
+                            className={`font-semibold tabular-nums ${m.personalScore === bestInCols.personalScore ? "text-accent" : ""
+                              }`}
                           >
                             {m.personalScore.toFixed(1)}
                           </span>
@@ -1187,7 +1223,7 @@ export default function OccupationScorer({
         <section id="compare" className="mx-auto max-w-7xl scroll-mt-4 border-t border-line px-4 py-10 sm:px-6">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="text-xl font-semibold tracking-tight">3. Head-to-head comparison &amp; monthly cost</h2>
+              <h2 className="text-xl font-semibold tracking-tight">4. Head-to-head comparison &amp; monthly cost</h2>
               <p className="text-sm text-muted">
                 Inspect why one model beats another under <strong className="text-ink">{activeHeading}</strong> and what
                 your monthly token spend looks like.
@@ -1259,13 +1295,12 @@ export default function OccupationScorer({
               <div className="flex items-baseline justify-between gap-2 border-b border-line pb-3">
                 <h3 className="font-semibold">Weighted score breakdown</h3>
                 <span
-                  className={`text-xs font-semibold tabular-nums ${
-                    comparison.scoreDiff > 0
-                      ? "text-accent"
-                      : comparison.scoreDiff < 0
-                        ? "text-warn"
-                        : "text-quiet"
-                  }`}
+                  className={`text-xs font-semibold tabular-nums ${comparison.scoreDiff > 0
+                    ? "text-accent"
+                    : comparison.scoreDiff < 0
+                      ? "text-warn"
+                      : "text-quiet"
+                    }`}
                 >
                   {comparison.scoreDiff >= 0 ? "+" : ""}
                   {comparison.scoreDiff.toFixed(2)} pts ({effectiveA.name} vs {effectiveB.name})
@@ -1298,9 +1333,8 @@ export default function OccupationScorer({
                           />
                         </div>
                         <span
-                          className={`text-right font-semibold tabular-nums ${
-                            s.weightedSwing > 0 ? "text-accent" : s.weightedSwing < 0 ? "text-warn" : "text-quiet"
-                          }`}
+                          className={`text-right font-semibold tabular-nums ${s.weightedSwing > 0 ? "text-accent" : s.weightedSwing < 0 ? "text-warn" : "text-quiet"
+                            }`}
                         >
                           {s.weightedSwing >= 0 ? "+" : ""}
                           {s.weightedSwing.toFixed(2)}
@@ -1324,11 +1358,10 @@ export default function OccupationScorer({
                     <button
                       type="button"
                       key={preset.v}
-                      onClick={() => setMonthlyMillions(preset.v)}
+                      onClick={() => setMonthlyOverride(preset.v)}
                       aria-pressed={monthlyMillions === preset.v}
-                      className={`cursor-pointer rounded px-2 py-1 ${
-                        monthlyMillions === preset.v ? "bg-ink text-paper" : "bg-paper text-muted shadow-border hover:text-ink"
-                      }`}
+                      className={`cursor-pointer rounded px-2 py-1 ${monthlyMillions === preset.v ? "bg-ink text-paper" : "bg-paper text-muted shadow-border hover:text-ink"
+                        }`}
                     >
                       {preset.label}
                     </button>
@@ -1348,7 +1381,7 @@ export default function OccupationScorer({
                   value={monthlyMillions}
                   onChange={(e) => {
                     const num = Number(e.target.value);
-                    setMonthlyMillions(Number.isFinite(num) && num >= 0 ? num : 0);
+                    setMonthlyOverride(Number.isFinite(num) && num >= 0 ? num : 0);
                   }}
                   className="h-8 w-24 rounded bg-paper px-2 text-right tabular-nums shadow-border outline-none"
                 />
@@ -1375,12 +1408,12 @@ export default function OccupationScorer({
                 {Math.abs(effectiveA.blendedPrice - effectiveB.blendedPrice) < 0.005
                   ? `Both models cost the same at ${monthlyMillions}M tokens per month.`
                   : (() => {
-                      const costA = estimateMonthlyCost(effectiveA.blendedPrice, monthlyMillions);
-                      const costB = estimateMonthlyCost(effectiveB.blendedPrice, monthlyMillions);
-                      const cheaper = costA < costB ? effectiveA : effectiveB;
-                      const diff = Math.abs(costA - costB);
-                      return `${cheaper.name} saves ${fmtUsd(diff)}/mo (${fmtUsd(diff * 12)}/yr) at ${monthlyMillions}M tokens/mo.`;
-                    })()}
+                    const costA = estimateMonthlyCost(effectiveA.blendedPrice, monthlyMillions);
+                    const costB = estimateMonthlyCost(effectiveB.blendedPrice, monthlyMillions);
+                    const cheaper = costA < costB ? effectiveA : effectiveB;
+                    const diff = Math.abs(costA - costB);
+                    return `${cheaper.name} saves ${fmtUsd(diff)}/mo (${fmtUsd(diff * 12)}/yr) at ${monthlyMillions}M tokens/mo.`;
+                  })()}
               </p>
             </div>
           </div>
@@ -1401,7 +1434,7 @@ export default function OccupationScorer({
       <section id="matrix" className="mx-auto max-w-7xl scroll-mt-4 border-t border-line px-4 py-10 sm:px-6">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">4. Top models across all 21 occupations</h2>
+            <h2 className="text-xl font-semibold tracking-tight">5. Top models across all 21 occupations</h2>
             <p className="text-sm text-muted">
               Overview of #1 overall, margin over #2, best open-weights model, and top value model per O*NET role.
             </p>
@@ -1414,9 +1447,8 @@ export default function OccupationScorer({
             type="button"
             onClick={() => setMatrixFamily("all")}
             aria-pressed={matrixFamily === "all"}
-            className={`cursor-pointer rounded-md px-2.5 py-1 text-xs shadow-border ${
-              matrixFamily === "all" ? "bg-ink text-paper" : "bg-card text-muted hover:text-ink"
-            }`}
+            className={`cursor-pointer rounded-md px-2.5 py-1 text-xs shadow-border ${matrixFamily === "all" ? "bg-ink text-paper" : "bg-card text-muted hover:text-ink"
+              }`}
           >
             All ({occupations.length})
           </button>
@@ -1426,9 +1458,8 @@ export default function OccupationScorer({
               key={f.name}
               onClick={() => setMatrixFamily(f.name)}
               aria-pressed={matrixFamily === f.name}
-              className={`cursor-pointer rounded-md px-2.5 py-1 text-xs shadow-border ${
-                matrixFamily === f.name ? "bg-ink text-paper" : "bg-card text-muted hover:text-ink"
-              }`}
+              className={`cursor-pointer rounded-md px-2.5 py-1 text-xs shadow-border ${matrixFamily === f.name ? "bg-ink text-paper" : "bg-card text-muted hover:text-ink"
+                }`}
             >
               {f.name} ({f.count})
             </button>
@@ -1474,9 +1505,8 @@ export default function OccupationScorer({
                       <button
                         type="button"
                         onClick={() => selectRole(row.occupation, true)}
-                        className={`cursor-pointer text-left font-medium hover:underline ${
-                          isSelected ? "text-accent" : "text-ink"
-                        }`}
+                        className={`cursor-pointer text-left font-medium hover:underline ${isSelected ? "text-accent" : "text-ink"
+                          }`}
                       >
                         {row.occupation.title}
                       </button>

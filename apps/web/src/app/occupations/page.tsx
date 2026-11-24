@@ -25,6 +25,9 @@ export default function OccupationsPage() {
             Baking Soda <span className="ml-1 font-normal text-quiet">NaHCO₃</span>
           </Link>
           <nav className="hidden gap-5 text-sm text-muted sm:flex">
+            <a href="#profile-qa" className="hover:text-ink">
+              Profile Q&amp;A
+            </a>
             <a href="#picker" className="hover:text-ink">
               Occupations
             </a>
@@ -67,13 +70,13 @@ export default function OccupationsPage() {
               Personal AI benchmark scores by occupation
             </h1>
             <p className="mt-4 max-w-2xl text-muted">
-              A model ranked first for writing software is rarely best for reviewing medical charts or long discovery
-              files. Pick an O*NET role, tune the benchmark weights, and see rankings built for your job.
+              Start with a voice or transcript Profile Q&amp;A to establish your user profile priority, then score
+              models across O*NET roles, constraints, and private task runs.
             </p>
             <dl className="mt-10 grid grid-cols-2 border-y border-line sm:grid-cols-4 sm:divide-x sm:divide-line">
               {[
-                { k: "Occupations", v: `${occupations.length} roles`, s: `${families.length} O*NET families` },
-                { k: "Taxonomy", v: "O*NET-SOC", s: "U.S. Dept. of Labor codes" },
+                { k: "Step 1", v: "Voice & transcript Q&A", s: "Sets your profile priority" },
+                { k: "Occupations", v: `${occupations.length} O*NET roles`, s: `${families.length} job families` },
                 { k: "Scored axes", v: `${data.benchmarks.length} benchmarks`, s: "Linked to /benchmarks" },
                 { k: "Weights", v: "Live & portable", s: "Share URL or suite.json" },
               ].map((c) => (

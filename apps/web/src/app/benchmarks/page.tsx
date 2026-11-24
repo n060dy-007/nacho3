@@ -4,11 +4,13 @@ import BenchmarkDirectory from "@/components/BenchmarkDirectory";
 import MoleculeBackground from "@/components/MoleculeBackground";
 import ThemeToggle from "@/components/ThemeToggle";
 import { directory, getDomains } from "@/lib/benchmarks";
+import { data } from "@/lib/data";
+import { occupations } from "@/lib/occupations";
 
 export const metadata: Metadata = {
-  title: "Directory of Benchmarks: Definition, History & Catalog | Baking Soda",
+  title: "Directory of Benchmarks: Profile Q&A, Priorities, History & Catalog | Baking Soda",
   description:
-    "What a benchmark is, how the term grew from 19th-century stone surveying marks to modern AI evaluations, and a searchable directory across 9 domains.",
+    "Start with a voice & transcript Profile Q&A to prioritize benchmarks for your work, then explore 62 standards, definitions, and benchmark history.",
 };
 
 function BenchMarkDiagram() {
@@ -86,14 +88,17 @@ export default function BenchmarksPage() {
             Baking Soda <span className="ml-1 font-normal text-quiet">NaHCO₃</span>
           </Link>
           <nav className="hidden gap-5 text-sm text-muted sm:flex">
+            <a href="#profile-qa" className="hover:text-ink">
+              Profile Q&amp;A
+            </a>
+            <a href="#directory" className="hover:text-ink">
+              Directory
+            </a>
             <a href="#definition" className="hover:text-ink">
               Definition
             </a>
             <a href="#history" className="hover:text-ink">
               History
-            </a>
-            <a href="#directory" className="hover:text-ink">
-              Directory
             </a>
             <a href="#harnesses" className="hover:text-ink">
               Harnesses
@@ -111,15 +116,16 @@ export default function BenchmarksPage() {
           <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
             <h1 className="max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">A directory of benchmarks</h1>
             <p className="mt-4 max-w-2xl text-muted">
-              From 19th-century chiseled surveying marks to modern AI evaluations: what a benchmark is, why scores go
-              stale, and {directory.benchmarks.length} reference standards across {domains.length} domains.
+              Start with a voice &amp; transcript Profile Q&amp;A to rank the benchmarks that fit your work, then inspect{" "}
+              {directory.benchmarks.length} reference standards across {domains.length} domains and their history back
+              to 1838.
             </p>
             <dl className="mt-10 grid grid-cols-2 border-y border-line sm:grid-cols-4 sm:divide-x sm:divide-line">
               {[
+                { k: "Step 1", v: "Profile Q&A", s: "Voice & transcript priority" },
                 { k: "Catalog", v: `${directory.benchmarks.length} benchmarks`, s: `${domains.length} domains` },
                 { k: "Timeline", v: "1838 to 2026", s: `${directory.eras.length} historical eras` },
                 { k: "AI runners", v: `${directory.harnesses.length} open harnesses`, s: "MIT & Apache-2.0" },
-                { k: "Updated", v: directory.updated, s: "Sources verified" },
               ].map((c) => (
                 <div key={c.k} className="py-4 sm:px-5 sm:first:pl-0">
                   <dt className="text-xs text-quiet">{c.k}</dt>
@@ -131,51 +137,61 @@ export default function BenchmarksPage() {
           </div>
         </section>
 
-        <section id="definition" className="mx-auto max-w-7xl scroll-mt-4 px-4 py-12 sm:px-6">
-          <div className="grid gap-8 lg:grid-cols-[1fr_280px] lg:items-start">
-            <div>
-              <h2 className="text-xl font-semibold tracking-tight">What is a benchmark?</h2>
-              <p className="mt-3 text-sm leading-relaxed text-muted">
-                A <strong className="text-ink">benchmark</strong> is a fixed, repeatable point of reference used to
-                measure performance, quality, or change on fair terms. A useful benchmark holds the task, rules, and
-                scoring steady so different people, machines, or versions can be compared without moving the goalposts.
-              </p>
-              <p className="mt-3 text-sm leading-relaxed text-muted">
-                The word started literally in stone. Around 1838, British Ordnance Survey teams began chiseling a
-                horizontal groove above a downward broad arrow into stone walls and bridge abutments. Surveyors wedged an
-                angle-iron bracket, called a <strong className="text-ink">bench</strong>, into that horizontal{" "}
-                <strong className="text-ink">mark</strong> so a leveling rod could sit at the exact same height relative
-                to mean sea level on every return visit. By the 1880s the term had broadened to mean any trusted baseline,
-                and in 1979 Xerox turned competitive teardown and logistics analysis into corporate benchmarking, later
-                codified by Robert Camp in 1989.
-              </p>
+        <BenchmarkDirectory
+          benchmarks={directory.benchmarks}
+          occupations={occupations}
+          scoredBenchmarks={data.benchmarks}
+          updated={directory.updated}
+        />
 
-              <div className="mt-8 grid gap-4 border-t border-line pt-6 sm:grid-cols-3">
-                <div>
-                  <h3 className="text-sm font-semibold">Goodhart&apos;s Law</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">
-                    When a measure becomes a target, it stops being a good measure. Teams tune directly for the score
-                    instead of the capability it stands for.
-                  </p>
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold">Gaming &amp; contamination</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">
-                    From C compilers optimizing away Dhrystone loops in the 1980s to LLMs memorizing web-crawled exam
-                    sheets today, public tests leak fast.
-                  </p>
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold">Saturation &amp; personal evals</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">
-                    Once top models cluster above 90%, public leaderboards lose signal. Teams need private, task-specific
-                    personal suites alongside public baselines.
-                  </p>
+        <section id="definition" className="scroll-mt-4 border-t border-line">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+            <div className="grid gap-8 lg:grid-cols-[1fr_280px] lg:items-start">
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight">What is a benchmark?</h2>
+                <p className="mt-3 text-sm leading-relaxed text-muted">
+                  A <strong className="text-ink">benchmark</strong> is a fixed, repeatable point of reference used to
+                  measure performance, quality, or change on fair terms. A useful benchmark holds the task, rules, and
+                  scoring steady so different people, machines, or versions can be compared without moving the
+                  goalposts.
+                </p>
+                <p className="mt-3 text-sm leading-relaxed text-muted">
+                  The word started literally in stone. Around 1838, British Ordnance Survey teams began chiseling a
+                  horizontal groove above a downward broad arrow into stone walls and bridge abutments. Surveyors wedged
+                  an angle-iron bracket, called a <strong className="text-ink">bench</strong>, into that horizontal{" "}
+                  <strong className="text-ink">mark</strong> so a leveling rod could sit at the exact same height
+                  relative to mean sea level on every return visit. By the 1880s the term had broadened to mean any
+                  trusted baseline, and in 1979 Xerox turned competitive teardown and logistics analysis into corporate
+                  benchmarking, later codified by Robert Camp in 1989.
+                </p>
+
+                <div className="mt-8 grid gap-4 border-t border-line pt-6 sm:grid-cols-3">
+                  <div>
+                    <h3 className="text-sm font-semibold">Goodhart&apos;s Law</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">
+                      When a measure becomes a target, it stops being a good measure. Teams tune directly for the score
+                      instead of the capability it stands for.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold">Gaming &amp; contamination</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">
+                      From C compilers optimizing away Dhrystone loops in the 1980s to LLMs memorizing web-crawled exam
+                      sheets today, public tests leak fast.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold">Saturation &amp; personal evals</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">
+                      Once top models cluster above 90%, public leaderboards lose signal. Teams need private,
+                      task-specific personal suites alongside public baselines.
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <BenchMarkDiagram />
+              <BenchMarkDiagram />
+            </div>
           </div>
         </section>
 
@@ -207,20 +223,6 @@ export default function BenchmarksPage() {
           </div>
         </section>
 
-        <section id="directory" className="mx-auto max-w-7xl scroll-mt-4 px-4 py-12 sm:px-6">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 className="text-xl font-semibold tracking-tight">The directory</h2>
-              <p className="text-sm text-muted">
-                Filter across {domains.length} domains, inspect each test&apos;s catch, or assemble a custom{" "}
-                <code>suite.json</code>.
-              </p>
-            </div>
-            <p className="text-xs text-quiet">Updated {directory.updated}</p>
-          </div>
-          <BenchmarkDirectory benchmarks={directory.benchmarks} />
-        </section>
-
         <section id="harnesses" className="scroll-mt-4 border-t border-line">
           <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
             <h2 className="text-xl font-semibold tracking-tight">Open-source AI evaluation harnesses</h2>
@@ -235,12 +237,7 @@ export default function BenchmarksPage() {
                     <span>{h.license}</span>
                   </div>
                   <h3 className="mt-2 font-semibold">
-                    <a
-                      href={h.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-accent"
-                    >
+                    <a href={h.url} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
                       {h.name} <span className="text-quiet">↗</span>
                     </a>
                   </h3>

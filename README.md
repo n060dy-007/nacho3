@@ -1,6 +1,6 @@
 # Baking Soda (`NaCHO3.org`)
 
-Baking Soda is an open source tool to create your personal AI benchmark scores. Explore occupation-weighted rankings, inspect historical reference standards, or run your own private evaluation suites locally via [nacho3.org](https://nacho3.org).
+Baking Soda is an open source tool to create your personal AI benchmark scores. Start with a voice & transcript Profile Q&A to determine your benchmark priorities, explore occupation-weighted rankings, inspect historical reference standards, or run private evaluation suites locally via [nacho3.org](https://nacho3.org).
 
 Status: proof of concept. During Ring 0 rollout, `/occupations`, `/benchmarks`, and `/privacy` are public while `/` shows the coming-soon waitlist gate.
 
