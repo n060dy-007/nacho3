@@ -96,8 +96,17 @@ export function isValidCode(code: string, list: string | undefined): boolean {
     .some((c) => safeEqual(c, code));
 }
 
-/** Pages everyone can read whatever their ring (privacy notice, occupation scorer, and benchmark directory). */
-export const PUBLIC_PAGES = new Set(["/privacy", "/privacy/", "/benchmarks", "/benchmarks/", "/occupations", "/occupations/"]);
+/** Pages everyone can read whatever their ring (privacy notice, occupation scorer, pipeline monitor, and benchmark directory). */
+export const PUBLIC_PAGES = new Set([
+  "/privacy",
+  "/privacy/",
+  "/benchmarks",
+  "/benchmarks/",
+  "/occupations",
+  "/occupations/",
+  "/pipeline",
+  "/pipeline/",
+]);
 
 export function isPublicPage(pathname: string): boolean {
   return (
@@ -107,7 +116,9 @@ export function isPublicPage(pathname: string): boolean {
     pathname === "/benchmarks.txt" ||
     pathname.startsWith("/benchmarks/") ||
     pathname === "/occupations.txt" ||
-    pathname.startsWith("/occupations/")
+    pathname.startsWith("/occupations/") ||
+    pathname === "/pipeline.txt" ||
+    pathname.startsWith("/pipeline/")
   );
 }
 

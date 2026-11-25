@@ -50,7 +50,17 @@ Omit `--base-results` to output a standalone file containing only your tested mo
 PYTHONPATH=runner python3 -m baking_soda score --suite ./suite.json --results ./results.json
 ```
 
-### 5. Inspect in the browser
+### 5. Monitor input-to-output traces locally or live
+
+Open `https://nacho3.org/pipeline` and click **Load run_records.jsonl** to inspect prompts, SHA-256 hashes, stage latency splits, grader verdicts, and outputs in your browser. To watch an evaluation stream live while `run` writes records incrementally:
+
+```sh
+PYTHONPATH=runner python3 -m baking_soda watch --records ./run_records.jsonl --port 8765
+```
+
+Then click **Connect live** on `https://nacho3.org/pipeline`. Both file loading and local SSE streaming keep all prompts on your machine.
+
+### 6. Load model scores in `/occupations`
 
 Open `https://nacho3.org/occupations`, click **Load results.json**, and pick `./results.json`. The file is parsed client-side inside your browser and never uploaded.
 

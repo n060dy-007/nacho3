@@ -7,11 +7,14 @@ import json
 from contextlib import redirect_stdout
 from pathlib import Path
 import tempfile
+import threading
 import unittest
+import urllib.request
 
 from baking_soda.cli import find_repo_root, main
 from baking_soda.graders import grade_response
 from baking_soda.scoring import normalize_weights, score_models
+from baking_soda.watch import create_watch_server
 
 REPO_ROOT = find_repo_root(Path(__file__).resolve().parent)
 DATA_DIR = REPO_ROOT / "data"
@@ -131,6 +134,30 @@ class CliEndToEndTest(unittest.TestCase):
             records = [json.loads(line) for line in records_path.read_text(encoding="utf-8").splitlines() if line]
             self.assertEqual(len(records), 6)
             self.assertEqual(len(records[0]["prompt_sha256"]), 64)
+            self.assertIn("stages", records[0])
+            self.assertIn("inference_ms", records[0]["stages"])
+            self.assertGreater(len(records[0]["prompt"]), 0)
+            self.assertIn(records[0]["status"], ("passed", "failed"))
+
+            server = create_watch_server(records_path, host="127.0.0.1", port=0)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                port = server.server_address[1]
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    self.assertEqual(resp.headers.get("Access-Control-Allow-Origin"), "*")
+                    health = json.loads(resp.read().decode("utf-8"))
+                    self.assertEqual(health["ok"], True)
+                    self.assertEqual(health["records"], 6)
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/records", timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    payload = json.loads(resp.read().decode("utf-8"))
+                    self.assertEqual(len(payload["records"]), 6)
+            finally:
+                server.shutdown()
+                server.server_close()
 
             buf = io.StringIO()
             with redirect_stdout(buf):

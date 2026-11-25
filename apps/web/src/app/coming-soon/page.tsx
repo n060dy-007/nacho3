@@ -33,6 +33,7 @@ export default function ComingSoon() {
           <p className="mt-10 text-xs text-quiet">
             NaCHO3.org · <Link href="/occupations" className="hover:text-ink">Occupations</Link> ·{" "}
             <Link href="/benchmarks" className="hover:text-ink">Benchmarks</Link> ·{" "}
+            <Link href="/pipeline" className="hover:text-ink">Pipeline</Link> ·{" "}
             <Link href="/privacy" className="hover:text-ink">Privacy</Link>
           </p>
         </div>

@@ -1,0 +1,107 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  exportRecordsJsonl,
+  groupRecordsByTask,
+  parseRunRecordsJsonl,
+  percentile,
+  summarizePipeline,
+  type PipelineRecord,
+} from "../src/lib/pipeline.ts";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, "../../..");
+
+const sampleRaw = JSON.parse(fs.readFileSync(path.join(rootDir, "data/pipeline_sample.json"), "utf8")) as {
+  sample: boolean;
+  records: PipelineRecord[];
+};
+
+describe("pipeline parsing and stats", () => {
+  it("computes nearest-rank percentiles accurately", () => {
+    assert.equal(percentile([], 50), 0);
+    assert.equal(percentile([120], 95), 120);
+    assert.equal(percentile([100, 200, 300, 400], 50), 200);
+    assert.equal(percentile([100, 200, 300, 400], 95), 400);
+  });
+
+  it("parses legacy JSONL lines without stages and enriched JSON payloads", () => {
+    const legacyJsonl = [
+      JSON.stringify({
+        model_id: "mock-strong",
+        benchmark_id: "custom_eval",
+        task_id: "t1",
+        passed: true,
+        reason: "exact match",
+        input_tokens: 40,
+        output_tokens: 12,
+        latency_ms: 250,
+        cost_usd: 0.0002,
+        output: "VERIFY",
+      }),
+      JSON.stringify({
+        model_id: "mock-fast",
+        benchmark_id: "custom_eval",
+        task_id: "t1",
+        passed: false,
+        reason: "mismatch",
+        input_tokens: 40,
+        output_tokens: 15,
+        latency_ms: 120,
+        cost_usd: 0.0001,
+        output: "GUESS",
+      }),
+    ].join("\n");
+
+    const parsed = parseRunRecordsJsonl(legacyJsonl);
+    assert.equal(parsed.ok, true);
+    if (parsed.ok) {
+      assert.equal(parsed.records.length, 2);
+      assert.equal(parsed.records[0].status, "passed");
+      assert.equal(parsed.records[1].status, "failed");
+      assert.equal(parsed.records[0].stages.inference_ms, 250);
+    }
+
+    assert.equal(parseRunRecordsJsonl("").ok, false);
+    assert.equal(parseRunRecordsJsonl("{not-json}").ok, false);
+    assert.equal(parseRunRecordsJsonl('{"foo": 1}').ok, false);
+  });
+
+  it("summarizes pipeline metrics, groups tasks, and round-trips JSONL", () => {
+    const summary = summarizePipeline(sampleRaw.records);
+    assert.equal(summary.totalRuns, 24);
+    assert.equal(summary.modelCount, 4);
+    assert.equal(summary.taskCount, 6);
+    assert.equal(summary.passedRuns, 19);
+    assert.equal(summary.failedRuns, 5);
+    assert.ok(summary.p50LatencyMs > 0);
+    assert.ok(summary.p95LatencyMs >= summary.p50LatencyMs);
+    assert.ok(summary.costPerPassUsd !== null && summary.costPerPassUsd > 0);
+
+    const grouped = groupRecordsByTask(sampleRaw.records);
+    assert.equal(Object.keys(grouped).length, 6);
+    assert.equal(grouped["dev-patch-1"].length, 4);
+
+    const exported = exportRecordsJsonl(sampleRaw.records);
+    const reParsed = parseRunRecordsJsonl(exported);
+    assert.equal(reParsed.ok, true);
+    if (reParsed.ok) {
+      assert.equal(reParsed.records.length, 24);
+    }
+  });
+
+  it("validates integrity of bundled data/pipeline_sample.json", () => {
+    assert.equal(sampleRaw.sample, true);
+    assert.equal(sampleRaw.records.length, 24);
+    for (const r of sampleRaw.records) {
+      assert.match(r.prompt_sha256, /^[0-9a-f]{64}$/);
+      assert.ok(r.prompt.length > 0);
+      assert.ok(r.output.length > 0);
+      const stageSum = r.stages.preprocess_ms + r.stages.inference_ms + r.stages.grade_ms;
+      assert.ok(Math.abs(stageSum - r.latency_ms) <= 1.5, `stage sum ${stageSum} vs latency ${r.latency_ms}`);
+    }
+  });
+});

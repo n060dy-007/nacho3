@@ -2,7 +2,7 @@
 
 Baking Soda is an open source tool to create your personal AI benchmark scores. Start with a voice & transcript Profile Q&A to determine your benchmark priorities, explore occupation-weighted rankings, inspect historical reference standards, or run private evaluation suites locally via [nacho3.org](https://nacho3.org).
 
-Status: proof of concept. During Ring 0 rollout, `/occupations`, `/benchmarks`, and `/privacy` are public while `/` shows the coming-soon waitlist gate.
+Status: proof of concept. During Ring 0 rollout, `/occupations`, `/benchmarks`, `/pipeline`, and `/privacy` are public while `/` shows the coming-soon waitlist gate.
 
 ## Layout
 
@@ -27,11 +27,12 @@ PYTHONPATH=runner python3 -m unittest discover -s runner/tests -v
 ```sh
 PYTHONPATH=runner python3 -m baking_soda list-occupations
 PYTHONPATH=runner python3 -m baking_soda init --occupation software-developer --out suite.json --tasks custom_tasks.jsonl
-PYTHONPATH=runner python3 -m baking_soda run --suite suite.json --tasks custom_tasks.jsonl --model mock:strong --model mock:fast --out results.json
+PYTHONPATH=runner python3 -m baking_soda run --suite suite.json --tasks custom_tasks.jsonl --model mock:strong --model mock:fast --out results.json --records run_records.jsonl
 PYTHONPATH=runner python3 -m baking_soda score --suite suite.json --results results.json
+PYTHONPATH=runner python3 -m baking_soda watch --records run_records.jsonl --port 8765
 ```
 
-Load any generated `results.json` file directly in the browser on `https://nacho3.org/occupations` ("Load results.json") without uploading prompts or scores to any server. See [docs/runner.md](docs/runner.md) and [docs/rollout.md](docs/rollout.md) for details.
+Load any generated `results.json` file on `https://nacho3.org/occupations`, or load `run_records.jsonl` (or connect your live `baking-soda watch` server) on `https://nacho3.org/pipeline` without uploading prompts or scores to any server. See [docs/runner.md](docs/runner.md) and [docs/rollout.md](docs/rollout.md) for details.
 
 ## Licensing
 

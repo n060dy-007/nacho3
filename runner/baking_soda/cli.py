@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import argparse
-from datetime import date
+from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 import sys
+import time
 from typing import Any, Mapping, Sequence
 
 from .graders import grade_response
 from .providers import call_provider, compute_prompt_sha256, parse_model_spec
 from .scoring import build_results_payload, format_score_table, normalize_weights, score_models
+from .watch import create_watch_server
 
 
 def find_repo_root(start: Path | None = None) -> Path:
@@ -192,57 +194,99 @@ def cmd_run(
                 }
             )
 
-    run_records: list[dict[str, Any]] = []
-    for raw_spec in model_specs:
-        spec = parse_model_spec(raw_spec)
-        per_bench: dict[str, list[bool]] = {bid: [] for bid in task_bench_ids}
-        model_version = spec.model
+    records_fh = None
+    if records_path is not None:
+        records_path.parent.mkdir(parents=True, exist_ok=True)
+        records_fh = records_path.open("w", encoding="utf-8")
 
-        for task in tasks:
-            bid = str(task.get("benchmark_id", "custom_eval")).strip() or "custom_eval"
-            resp = call_provider(spec, task, base_url=base_url, temperature=temperature, seed=seed)
-            model_version = resp.model_version
-            passed, reason = grade_response(resp.text, task)
-            per_bench[bid].append(passed)
-            cost_usd = (resp.input_tokens / 1_000_000.0) * spec.price_in + (resp.output_tokens / 1_000_000.0) * spec.price_out
-            run_records.append(
-                {
+    run_records: list[dict[str, Any]] = []
+    try:
+        for raw_spec in model_specs:
+            spec = parse_model_spec(raw_spec)
+            per_bench: dict[str, list[bool]] = {bid: [] for bid in task_bench_ids}
+            model_version = spec.model
+
+            for task in tasks:
+                bid = str(task.get("benchmark_id", "custom_eval")).strip() or "custom_eval"
+                system_text = str(task.get("system", ""))
+                prompt_text = str(task.get("prompt", ""))
+                pre_t0 = time.perf_counter()
+                prompt_sha = compute_prompt_sha256(prompt_text, system_text)
+                preprocess_ms = round((time.perf_counter() - pre_t0) * 1000.0, 2)
+
+                resp = call_provider(spec, task, base_url=base_url, temperature=temperature, seed=seed)
+                model_version = resp.model_version
+
+                grade_t0 = time.perf_counter()
+                passed, reason = grade_response(resp.text, task)
+                grade_ms = round((time.perf_counter() - grade_t0) * 1000.0, 2)
+                per_bench[bid].append(passed)
+
+                inference_ms = round(float(resp.latency_ms), 2)
+                total_ms = round(preprocess_ms + inference_ms + grade_ms, 2)
+                tps = round(resp.output_tokens / (inference_ms / 1000.0), 1) if inference_ms > 0 and resp.output_tokens > 0 else 0.0
+                cost_usd = (resp.input_tokens / 1_000_000.0) * spec.price_in + (resp.output_tokens / 1_000_000.0) * spec.price_out
+
+                raw_expected = task.get("expected_keys") if task.get("expected_keys") is not None else task.get("expected", task.get("pattern", ""))
+                expected_str = raw_expected if isinstance(raw_expected, str) else json.dumps(raw_expected)
+                record = {
+                    "id": f"{spec.model_id}:{task.get('id')}:{len(run_records) + 1}",
                     "model_id": spec.model_id,
+                    "model_name": f"{spec.model} ({spec.provider})",
+                    "provider": spec.provider,
                     "model_version": model_version,
                     "benchmark_id": bid,
                     "task_id": task.get("id"),
-                    "prompt_sha256": compute_prompt_sha256(str(task.get("prompt", "")), str(task.get("system", ""))),
+                    "system": system_text,
+                    "prompt": prompt_text,
+                    "grader": str(task.get("grader", "exact")),
+                    "expected": expected_str,
+                    "prompt_sha256": prompt_sha,
                     "temperature": temperature,
                     "seed": seed,
                     "passed": passed,
+                    "status": "passed" if passed else "failed",
                     "reason": reason,
                     "input_tokens": resp.input_tokens,
                     "output_tokens": resp.output_tokens,
-                    "latency_ms": resp.latency_ms,
+                    "latency_ms": total_ms,
+                    "tokens_per_sec": tps,
                     "cost_usd": round(cost_usd, 6),
                     "output": resp.text,
+                    "stages": {
+                        "preprocess_ms": preprocess_ms,
+                        "inference_ms": inference_ms,
+                        "grade_ms": grade_ms,
+                    },
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+                run_records.append(record)
+                if records_fh is not None:
+                    records_fh.write(json.dumps(record) + "\n")
+                    records_fh.flush()
+
+            score_map = {
+                bid: round((sum(1 for x in vals if x) / len(vals)) * 100.0, 1)
+                for bid, vals in per_bench.items()
+                if vals
+            }
+
+            models.append(
+                {
+                    "id": spec.model_id,
+                    "name": f"{spec.model} ({spec.provider})",
+                    "provider": spec.provider,
+                    "open": spec.open_weights,
+                    "released": date.today().isoformat()[:7],
+                    "context": spec.context,
+                    "price_in": spec.price_in,
+                    "price_out": spec.price_out,
+                    "scores": score_map,
                 }
             )
-
-        score_map = {
-            bid: round((sum(1 for x in vals if x) / len(vals)) * 100.0, 1)
-            for bid, vals in per_bench.items()
-            if vals
-        }
-
-        models.append(
-            {
-                "id": spec.model_id,
-                "name": f"{spec.model} ({spec.provider})",
-                "provider": spec.provider,
-                "open": spec.open_weights,
-                "released": date.today().isoformat()[:7],
-                "context": spec.context,
-                "price_in": spec.price_in,
-                "price_out": spec.price_out,
-                "scores": score_map,
-            }
-        )
+    finally:
+        if records_fh is not None:
+            records_fh.close()
 
     payload = build_results_payload(
         models,
@@ -256,9 +300,20 @@ def cmd_run(
     print(f"Wrote results ({len(models)} models, {len(run_records)} records) -> {out_results}")
 
     if records_path is not None:
-        records_path.parent.mkdir(parents=True, exist_ok=True)
-        records_path.write_text("\n".join(json.dumps(r) for r in run_records) + "\n", encoding="utf-8")
         print(f"Wrote run records -> {records_path}")
+    return 0
+
+
+def cmd_watch(records_path: Path, host: str, port: int) -> int:
+    server = create_watch_server(records_path, host=host, port=port)
+    bound_host, bound_port = server.server_address[:2]
+    print(f"Streaming {records_path} on http://{bound_host}:{bound_port} (Ctrl+C to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped watch server.")
+    finally:
+        server.server_close()
     return 0
 
 
@@ -289,6 +344,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_score.add_argument("--suite", type=Path, required=True, help="Input suite.json path")
     p_score.add_argument("--results", type=Path, default=None, help="Results JSON (default data/leaderboard.json)")
     p_score.add_argument("--format", choices=["table", "json"], default="table")
+
+    p_watch = sub.add_parser("watch", help="Serve live run_records.jsonl telemetry over HTTP + SSE")
+    p_watch.add_argument("--records", type=Path, required=True, help="Path to run_records.jsonl")
+    p_watch.add_argument("--host", default="127.0.0.1", help="Bind address (default 127.0.0.1)")
+    p_watch.add_argument("--port", type=int, default=8765, help="Port (default 8765)")
     return parser
 
 
@@ -317,5 +377,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "score":
         results_path = args.results if args.results is not None else (data_dir / "leaderboard.json")
         return cmd_score(data_dir, args.suite, results_path, args.format)
+    if args.command == "watch":
+        return cmd_watch(args.records, args.host, args.port)
     parser.print_help(sys.stderr)
     return 2

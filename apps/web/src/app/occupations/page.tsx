@@ -49,6 +49,9 @@ export default function OccupationsPage() {
             <Link href="/benchmarks" className="hover:text-ink">
               Directory
             </Link>
+            <Link href="/pipeline" className="hover:text-ink">
+              Pipeline
+            </Link>
           </nav>
           <ThemeToggle className="ml-auto" />
         </div>
@@ -139,6 +142,9 @@ export default function OccupationsPage() {
           </Link>
           <Link href="/benchmarks" className="hover:text-ink">
             Benchmarks
+          </Link>
+          <Link href="/pipeline" className="hover:text-ink">
+            Pipeline
           </Link>
           <Link href="/privacy" className="hover:text-ink">
             Privacy

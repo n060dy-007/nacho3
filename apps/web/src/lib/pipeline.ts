@@ -1,0 +1,353 @@
+export type PipelineStages = {
+  preprocess_ms: number;
+  inference_ms: number;
+  grade_ms: number;
+};
+
+export type PipelineStatus = "passed" | "failed" | "error";
+
+export type PipelineRecord = {
+  id: string;
+  model_id: string;
+  model_name: string;
+  provider: string;
+  model_version: string;
+  benchmark_id: string;
+  task_id: string;
+  system: string;
+  prompt: string;
+  grader: string;
+  expected: string;
+  prompt_sha256: string;
+  temperature: number;
+  seed: number;
+  passed: boolean;
+  status: PipelineStatus;
+  reason: string;
+  input_tokens: number;
+  output_tokens: number;
+  latency_ms: number;
+  tokens_per_sec: number;
+  cost_usd: number;
+  output: string;
+  stages: PipelineStages;
+  timestamp: string;
+};
+
+export type ModelPipelineStats = {
+  model_id: string;
+  model_name: string;
+  provider: string;
+  runs: number;
+  passed: number;
+  failed: number;
+  errors: number;
+  passRate: number;
+  p50LatencyMs: number;
+  p95LatencyMs: number;
+  avgTokensPerSec: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  avgPreprocessMs: number;
+  avgInferenceMs: number;
+  avgGradeMs: number;
+  totalCostUsd: number;
+  costPerPassUsd: number | null;
+};
+
+export type BucketSummary = {
+  key: string;
+  runs: number;
+  passed: number;
+  passRate: number;
+  p50LatencyMs: number;
+};
+
+export type PipelineSummary = {
+  totalRuns: number;
+  modelCount: number;
+  taskCount: number;
+  passedRuns: number;
+  failedRuns: number;
+  errorRuns: number;
+  passRate: number;
+  p50LatencyMs: number;
+  p95LatencyMs: number;
+  avgTokensPerSec: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalCostUsd: number;
+  costPerPassUsd: number | null;
+  byModel: ModelPipelineStats[];
+  byBenchmark: BucketSummary[];
+  byGrader: BucketSummary[];
+};
+
+export type PipelineParseResult =
+  | { ok: true; records: PipelineRecord[] }
+  | { ok: false; error: string };
+
+/** Nearest-rank percentile over positive numeric samples (0 on empty). */
+export function percentile(values: number[], p: number): number {
+  const clean = values.filter((v) => Number.isFinite(v) && v >= 0).sort((a, b) => a - b);
+  if (clean.length === 0) return 0;
+  const clamped = Math.max(0, Math.min(100, p));
+  if (clamped === 0) return clean[0];
+  const idx = Math.ceil((clamped / 100) * clean.length) - 1;
+  return clean[Math.max(0, Math.min(clean.length - 1, idx))];
+}
+
+function asNumber(val: unknown, fallback = 0): number {
+  return typeof val === "number" && Number.isFinite(val) ? val : fallback;
+}
+
+function asString(val: unknown, fallback = ""): string {
+  return typeof val === "string" ? val : fallback;
+}
+
+function normalizeRecord(raw: unknown, index: number): PipelineRecord | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const modelId = asString(r.model_id).trim();
+  const taskId = asString(r.task_id).trim();
+  if (!modelId || !taskId) return null;
+
+  const passed = Boolean(r.passed);
+  const rawStatus = asString(r.status).trim().toLowerCase();
+  const status: PipelineStatus =
+    rawStatus === "passed" || rawStatus === "failed" || rawStatus === "error"
+      ? rawStatus
+      : passed
+        ? "passed"
+        : "failed";
+
+  const latencyMs = Math.max(0, asNumber(r.latency_ms, 0));
+  const inputTokens = Math.max(0, asNumber(r.input_tokens, 0));
+  const outputTokens = Math.max(0, asNumber(r.output_tokens, 0));
+
+  const rawStages =
+    r.stages && typeof r.stages === "object" && !Array.isArray(r.stages)
+      ? (r.stages as Record<string, unknown>)
+      : null;
+  const preprocessMs = rawStages ? Math.max(0, asNumber(rawStages.preprocess_ms, 0)) : 0;
+  const gradeMs = rawStages ? Math.max(0, asNumber(rawStages.grade_ms, 0)) : 0;
+  const inferenceMs = rawStages
+    ? Math.max(0, asNumber(rawStages.inference_ms, latencyMs))
+    : Math.max(0, latencyMs - preprocessMs - gradeMs);
+
+  const computedTps = latencyMs > 0 && outputTokens > 0 ? Number((outputTokens / (latencyMs / 1000)).toFixed(1)) : 0;
+  const tokensPerSec = Math.max(0, asNumber(r.tokens_per_sec, computedTps));
+
+  const benchmarkId = asString(r.benchmark_id, "custom_eval").trim() || "custom_eval";
+  const expectedVal =
+    typeof r.expected === "string"
+      ? r.expected
+      : r.expected !== undefined && r.expected !== null
+        ? JSON.stringify(r.expected)
+        : "";
+
+  return {
+    id: asString(r.id).trim() || `${modelId}:${taskId}:${index}`,
+    model_id: modelId,
+    model_name: asString(r.model_name).trim() || asString(r.model_version).trim() || modelId,
+    provider: asString(r.provider).trim() || "local",
+    model_version: asString(r.model_version).trim() || modelId,
+    benchmark_id: benchmarkId,
+    task_id: taskId,
+    system: asString(r.system),
+    prompt: asString(r.prompt, "(prompt omitted in legacy run record)"),
+    grader: asString(r.grader, "deterministic").trim() || "deterministic",
+    expected: expectedVal,
+    prompt_sha256: asString(r.prompt_sha256),
+    temperature: asNumber(r.temperature, 0),
+    seed: asNumber(r.seed, 42),
+    passed,
+    status,
+    reason: asString(r.reason),
+    input_tokens: inputTokens,
+    output_tokens: outputTokens,
+    latency_ms: latencyMs > 0 ? latencyMs : Number((preprocessMs + inferenceMs + gradeMs).toFixed(2)),
+    tokens_per_sec: tokensPerSec,
+    cost_usd: Math.max(0, asNumber(r.cost_usd, 0)),
+    output: asString(r.output),
+    stages: {
+      preprocess_ms: preprocessMs,
+      inference_ms: inferenceMs,
+      grade_ms: gradeMs,
+    },
+    timestamp: asString(r.timestamp),
+  };
+}
+
+/** Parse newline-delimited run_records.jsonl OR JSON ({ records: [...] } / [...]). */
+export function parseRunRecordsJsonl(rawText: string): PipelineParseResult {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return { ok: false, error: "File is empty." };
+  }
+
+  const rawItems: unknown[] = [];
+  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+    try {
+      const obj = JSON.parse(trimmed) as Record<string, unknown>;
+      if (Array.isArray(obj.records)) {
+        rawItems.push(...obj.records);
+      } else {
+        rawItems.push(obj);
+      }
+    } catch {
+      // Fall through to JSONL parsing (multi-line JSON objects starting with { and ending with }).
+    }
+  } else if (trimmed.startsWith("[")) {
+    try {
+      const arr = JSON.parse(trimmed);
+      if (!Array.isArray(arr)) return { ok: false, error: "Expected an array or records list." };
+      rawItems.push(...arr);
+    } catch {
+      return { ok: false, error: "Invalid JSON array in trace file." };
+    }
+  }
+
+  if (rawItems.length === 0) {
+    const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    for (let i = 0; i < lines.length; i++) {
+      try {
+        rawItems.push(JSON.parse(lines[i]));
+      } catch {
+        return { ok: false, error: `Invalid JSON on line ${i + 1}.` };
+      }
+    }
+  }
+
+  const records: PipelineRecord[] = [];
+  for (let i = 0; i < rawItems.length; i++) {
+    const rec = normalizeRecord(rawItems[i], i);
+    if (!rec) {
+      return { ok: false, error: `Record #${i + 1} is missing model_id or task_id.` };
+    }
+    records.push(rec);
+  }
+
+  if (records.length === 0) {
+    return { ok: false, error: "No pipeline run records found." };
+  }
+  return { ok: true, records };
+}
+
+function summarizeBuckets(records: PipelineRecord[], keyFn: (r: PipelineRecord) => string): BucketSummary[] {
+  const groups = new Map<string, PipelineRecord[]>();
+  for (const r of records) {
+    const k = keyFn(r);
+    const list = groups.get(k);
+    if (list) list.push(r);
+    else groups.set(k, [r]);
+  }
+  return Array.from(groups, ([key, list]) => {
+    const passed = list.filter((r) => r.passed).length;
+    return {
+      key,
+      runs: list.length,
+      passed,
+      passRate: list.length > 0 ? (passed / list.length) * 100 : 0,
+      p50LatencyMs: percentile(
+        list.map((r) => r.latency_ms),
+        50,
+      ),
+    };
+  }).sort((a, b) => b.runs - a.runs || a.key.localeCompare(b.key));
+}
+
+export function summarizePipeline(records: PipelineRecord[]): PipelineSummary {
+  const modelMap = new Map<string, PipelineRecord[]>();
+  const taskSet = new Set<string>();
+
+  for (const r of records) {
+    taskSet.add(r.task_id);
+    const list = modelMap.get(r.model_id);
+    if (list) list.push(r);
+    else modelMap.set(r.model_id, [r]);
+  }
+
+  const byModel: ModelPipelineStats[] = Array.from(modelMap, ([modelId, list]) => {
+    const runs = list.length;
+    const passed = list.filter((r) => r.passed).length;
+    const errors = list.filter((r) => r.status === "error").length;
+    const failed = runs - passed - errors;
+    const latencies = list.map((r) => r.latency_ms);
+    const tpsVals = list.map((r) => r.tokens_per_sec).filter((v) => v > 0);
+    const totalInputTokens = list.reduce((acc, r) => acc + r.input_tokens, 0);
+    const totalOutputTokens = list.reduce((acc, r) => acc + r.output_tokens, 0);
+    const totalCostUsd = list.reduce((acc, r) => acc + r.cost_usd, 0);
+    const avgPre = list.reduce((acc, r) => acc + r.stages.preprocess_ms, 0) / runs;
+    const avgInf = list.reduce((acc, r) => acc + r.stages.inference_ms, 0) / runs;
+    const avgGrade = list.reduce((acc, r) => acc + r.stages.grade_ms, 0) / runs;
+
+    return {
+      model_id: modelId,
+      model_name: list[0]?.model_name ?? modelId,
+      provider: list[0]?.provider ?? "local",
+      runs,
+      passed,
+      failed,
+      errors,
+      passRate: runs > 0 ? (passed / runs) * 100 : 0,
+      p50LatencyMs: percentile(latencies, 50),
+      p95LatencyMs: percentile(latencies, 95),
+      avgTokensPerSec: tpsVals.length > 0 ? tpsVals.reduce((a, b) => a + b, 0) / tpsVals.length : 0,
+      totalInputTokens,
+      totalOutputTokens,
+      avgPreprocessMs: avgPre,
+      avgInferenceMs: avgInf,
+      avgGradeMs: avgGrade,
+      totalCostUsd,
+      costPerPassUsd: passed > 0 ? totalCostUsd / passed : null,
+    };
+  }).sort((a, b) => {
+    if (Math.abs(b.passRate - a.passRate) > 1e-6) return b.passRate - a.passRate;
+    if (Math.abs(a.p50LatencyMs - b.p50LatencyMs) > 1e-6) return a.p50LatencyMs - b.p50LatencyMs;
+    return a.model_name.localeCompare(b.model_name);
+  });
+
+  const totalRuns = records.length;
+  const passedRuns = records.filter((r) => r.passed).length;
+  const errorRuns = records.filter((r) => r.status === "error").length;
+  const failedRuns = totalRuns - passedRuns - errorRuns;
+  const allLatencies = records.map((r) => r.latency_ms);
+  const allTps = records.map((r) => r.tokens_per_sec).filter((v) => v > 0);
+  const totalInputTokens = records.reduce((acc, r) => acc + r.input_tokens, 0);
+  const totalOutputTokens = records.reduce((acc, r) => acc + r.output_tokens, 0);
+  const totalCostUsd = records.reduce((acc, r) => acc + r.cost_usd, 0);
+
+  return {
+    totalRuns,
+    modelCount: byModel.length,
+    taskCount: taskSet.size,
+    passedRuns,
+    failedRuns,
+    errorRuns,
+    passRate: totalRuns > 0 ? (passedRuns / totalRuns) * 100 : 0,
+    p50LatencyMs: percentile(allLatencies, 50),
+    p95LatencyMs: percentile(allLatencies, 95),
+    avgTokensPerSec: allTps.length > 0 ? allTps.reduce((a, b) => a + b, 0) / allTps.length : 0,
+    totalInputTokens,
+    totalOutputTokens,
+    totalCostUsd,
+    costPerPassUsd: passedRuns > 0 ? totalCostUsd / passedRuns : null,
+    byModel,
+    byBenchmark: summarizeBuckets(records, (r) => r.benchmark_id),
+    byGrader: summarizeBuckets(records, (r) => r.grader),
+  };
+}
+
+export function groupRecordsByTask(records: PipelineRecord[]): Record<string, PipelineRecord[]> {
+  const out: Record<string, PipelineRecord[]> = {};
+  for (const r of records) {
+    if (!out[r.task_id]) out[r.task_id] = [];
+    out[r.task_id].push(r);
+  }
+  return out;
+}
+
+export function exportRecordsJsonl(records: PipelineRecord[]): string {
+  return records.map((r) => JSON.stringify(r)).join("\n");
+}

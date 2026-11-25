@@ -30,6 +30,7 @@ export default function Home() {
             <a href="#methodology" className="hover:text-ink">Scoring</a>
             <Link href="/occupations" className="hover:text-ink">Occupations</Link>
             <Link href="/benchmarks" className="hover:text-ink">Directory</Link>
+            <Link href="/pipeline" className="hover:text-ink">Pipeline</Link>
           </nav>
           <ThemeToggle className="ml-auto" />
         </div>
