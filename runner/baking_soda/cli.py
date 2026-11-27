@@ -10,7 +10,7 @@ import sys
 import time
 from typing import Any, Mapping, Sequence
 
-from .graders import grade_response
+from .graders import analyze_style_signals, grade_response
 from .providers import call_provider, compute_prompt_sha256, parse_model_spec
 from .scoring import build_results_payload, format_score_table, normalize_weights, score_models
 from .watch import create_watch_server
@@ -219,6 +219,7 @@ def cmd_run(
 
                 grade_t0 = time.perf_counter()
                 passed, reason = grade_response(resp.text, task)
+                style_signals = analyze_style_signals(resp.text)
                 grade_ms = round((time.perf_counter() - grade_t0) * 1000.0, 2)
                 per_bench[bid].append(passed)
 
@@ -253,6 +254,7 @@ def cmd_run(
                     "tokens_per_sec": tps,
                     "cost_usd": round(cost_usd, 6),
                     "output": resp.text,
+                    "style_signals": style_signals,
                     "stages": {
                         "preprocess_ms": preprocess_ms,
                         "inference_ms": inference_ms,

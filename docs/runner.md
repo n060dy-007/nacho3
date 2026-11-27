@@ -86,3 +86,4 @@ Supported `grader` types:
 - `regex`: Python regular expression match (`pattern` or `expected`)
 - `number`: extracts numeric output matching `expected` within `tolerance` (default `1e-3`)
 - `json_keys`: parses JSON (including fenced code blocks) and checks `expected_keys` exist
+- `deslop`: scores deterministic style signals (em-dashes, stock buzzwords, binary contrast flips, RLHF filler openers/closers) against `max_penalty` (default `0`) plus optional `required_terms` / `expected`. Outputs in `run_records.jsonl` also attach `style_signals` counts for phrasing inspection without claiming AI authorship probability.

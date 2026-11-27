@@ -4,6 +4,16 @@ export type PipelineStages = {
   grade_ms: number;
 };
 
+export type PipelineStyleSignals = {
+  penalty: number;
+  total_hits: number;
+  em_dashes: number;
+  buzzwords: number;
+  binary_contrasts: number;
+  rlhf_openers: number;
+  flags: string[];
+};
+
 export type PipelineStatus = "passed" | "failed" | "error";
 
 export type PipelineRecord = {
@@ -30,6 +40,7 @@ export type PipelineRecord = {
   tokens_per_sec: number;
   cost_usd: number;
   output: string;
+  style_signals: PipelineStyleSignals;
   stages: PipelineStages;
   timestamp: string;
 };
@@ -51,6 +62,9 @@ export type ModelPipelineStats = {
   avgPreprocessMs: number;
   avgInferenceMs: number;
   avgGradeMs: number;
+  avgStylePenalty: number;
+  cleanRunRate: number;
+  totalStyleHits: number;
   totalCostUsd: number;
   costPerPassUsd: number | null;
 };
@@ -76,6 +90,15 @@ export type PipelineSummary = {
   avgTokensPerSec: number;
   totalInputTokens: number;
   totalOutputTokens: number;
+  avgStylePenalty: number;
+  cleanRunRate: number;
+  totalStyleHits: number;
+  signalCounts: {
+    em_dashes: number;
+    buzzwords: number;
+    binary_contrasts: number;
+    rlhf_openers: number;
+  };
   totalCostUsd: number;
   costPerPassUsd: number | null;
   byModel: ModelPipelineStats[];
@@ -86,6 +109,38 @@ export type PipelineSummary = {
 export type PipelineParseResult =
   | { ok: true; records: PipelineRecord[] }
   | { ok: false; error: string };
+
+const CODE_FENCE_RE = /```[\s\S]*?```/g;
+const BINARY_CONTRAST_RE =
+  /(?:\bit['’]?s not\b[^.!?\n]{1,60}(?:[,;\u2014]|--)\s*\bit['’]?s\b|\bnot just\b[^.!?\n]{1,60}\bbut\b|\bisn['’]?t\b[^.!?\n]{1,60}(?:[,;\u2014]|--)\s*\bit['’]?s\b|\bdoes not simply\b[^.!?\n]{1,60}\bit\b)/gi;
+const RLHF_OPENER_RE =
+  /(?:^\s*(?:certainly|absolutely)\s*[!.,:]|\b(?:in conclusion|to summarize|to sum up)\b[,!.:]?)/gim;
+
+/** Compute deterministic phrasing signals without making AI authorship claims. */
+export function analyzeStyleSignals(text: string): PipelineStyleSignals {
+  const prose = (text || "").replace(CODE_FENCE_RE, " ");
+  const emDashes = (prose.match(/\u2014/g) ?? []).length;
+  const binaryContrasts = (prose.match(BINARY_CONTRAST_RE) ?? []).length;
+  const rlhfOpeners = (prose.match(RLHF_OPENER_RE) ?? []).length;
+
+  const flags: string[] = [];
+  if (emDashes > 0) flags.push(`em_dash x${emDashes}`);
+  if (binaryContrasts > 0) flags.push(`binary_contrast x${binaryContrasts}`);
+  if (rlhfOpeners > 0) flags.push(`rlhf_opener x${rlhfOpeners}`);
+
+  const totalHits = emDashes + binaryContrasts + rlhfOpeners;
+  const penalty = Math.min(100, emDashes * 12 + binaryContrasts * 18 + rlhfOpeners * 18);
+
+  return {
+    penalty,
+    total_hits: totalHits,
+    em_dashes: emDashes,
+    buzzwords: 0,
+    binary_contrasts: binaryContrasts,
+    rlhf_openers: rlhfOpeners,
+    flags,
+  };
+}
 
 /** Nearest-rank percentile over positive numeric samples (0 on empty). */
 export function percentile(values: number[], p: number): number {
@@ -103,6 +158,35 @@ function asNumber(val: unknown, fallback = 0): number {
 
 function asString(val: unknown, fallback = ""): string {
   return typeof val === "string" ? val : fallback;
+}
+
+function normalizeStyleSignals(raw: unknown, outputText: string): PipelineStyleSignals {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return analyzeStyleSignals(outputText);
+  }
+  const s = raw as Record<string, unknown>;
+  const emDashes = Math.max(0, Math.round(asNumber(s.em_dashes, 0)));
+  const buzzwords = Math.max(0, Math.round(asNumber(s.buzzwords, 0)));
+  const binaryContrasts = Math.max(0, Math.round(asNumber(s.binary_contrasts, 0)));
+  const rlhfOpeners = Math.max(0, Math.round(asNumber(s.rlhf_openers, 0)));
+  const totalHits = Math.max(
+    emDashes + buzzwords + binaryContrasts + rlhfOpeners,
+    Math.round(asNumber(s.total_hits, 0)),
+  );
+  const computedPenalty = Math.min(100, emDashes * 12 + buzzwords * 15 + binaryContrasts * 18 + rlhfOpeners * 18);
+  const penalty = Math.max(0, Math.min(100, Math.round(asNumber(s.penalty, computedPenalty))));
+  const flags = Array.isArray(s.flags)
+    ? s.flags.filter((f): f is string => typeof f === "string" && f.trim().length > 0)
+    : [];
+  return {
+    penalty,
+    total_hits: totalHits,
+    em_dashes: emDashes,
+    buzzwords,
+    binary_contrasts: binaryContrasts,
+    rlhf_openers: rlhfOpeners,
+    flags,
+  };
 }
 
 /** Normalize a raw run record into the typed pipeline trace shape. */
@@ -146,6 +230,7 @@ export function normalizePipelineRecord(raw: unknown, index = 0): PipelineRecord
       : r.expected !== undefined && r.expected !== null
         ? JSON.stringify(r.expected)
         : "";
+  const outputText = asString(r.output);
 
   return {
     id: asString(r.id).trim() || `${modelId}:${taskId}:${index}`,
@@ -170,7 +255,8 @@ export function normalizePipelineRecord(raw: unknown, index = 0): PipelineRecord
     latency_ms: latencyMs > 0 ? latencyMs : Number((preprocessMs + inferenceMs + gradeMs).toFixed(2)),
     tokens_per_sec: tokensPerSec,
     cost_usd: Math.max(0, asNumber(r.cost_usd, 0)),
-    output: asString(r.output),
+    output: outputText,
+    style_signals: normalizeStyleSignals(r.style_signals, outputText),
     stages: {
       preprocess_ms: preprocessMs,
       inference_ms: inferenceMs,
@@ -282,6 +368,9 @@ export function summarizePipeline(records: PipelineRecord[]): PipelineSummary {
     const avgPre = list.reduce((acc, r) => acc + r.stages.preprocess_ms, 0) / runs;
     const avgInf = list.reduce((acc, r) => acc + r.stages.inference_ms, 0) / runs;
     const avgGrade = list.reduce((acc, r) => acc + r.stages.grade_ms, 0) / runs;
+    const avgStylePenalty = list.reduce((acc, r) => acc + r.style_signals.penalty, 0) / runs;
+    const cleanRuns = list.filter((r) => r.style_signals.total_hits === 0).length;
+    const totalStyleHits = list.reduce((acc, r) => acc + r.style_signals.total_hits, 0);
 
     return {
       model_id: modelId,
@@ -300,6 +389,9 @@ export function summarizePipeline(records: PipelineRecord[]): PipelineSummary {
       avgPreprocessMs: avgPre,
       avgInferenceMs: avgInf,
       avgGradeMs: avgGrade,
+      avgStylePenalty,
+      cleanRunRate: runs > 0 ? (cleanRuns / runs) * 100 : 100,
+      totalStyleHits,
       totalCostUsd,
       costPerPassUsd: passed > 0 ? totalCostUsd / passed : null,
     };
@@ -317,6 +409,16 @@ export function summarizePipeline(records: PipelineRecord[]): PipelineSummary {
   const allTps = records.map((r) => r.tokens_per_sec).filter((v) => v > 0);
   const totalInputTokens = records.reduce((acc, r) => acc + r.input_tokens, 0);
   const totalOutputTokens = records.reduce((acc, r) => acc + r.output_tokens, 0);
+  const avgStylePenalty = totalRuns > 0 ? records.reduce((acc, r) => acc + r.style_signals.penalty, 0) / totalRuns : 0;
+  const cleanRuns = records.filter((r) => r.style_signals.total_hits === 0).length;
+  const cleanRunRate = totalRuns > 0 ? (cleanRuns / totalRuns) * 100 : 100;
+  const totalStyleHits = records.reduce((acc, r) => acc + r.style_signals.total_hits, 0);
+  const signalCounts = {
+    em_dashes: records.reduce((acc, r) => acc + r.style_signals.em_dashes, 0),
+    buzzwords: records.reduce((acc, r) => acc + r.style_signals.buzzwords, 0),
+    binary_contrasts: records.reduce((acc, r) => acc + r.style_signals.binary_contrasts, 0),
+    rlhf_openers: records.reduce((acc, r) => acc + r.style_signals.rlhf_openers, 0),
+  };
   const totalCostUsd = records.reduce((acc, r) => acc + r.cost_usd, 0);
 
   return {
@@ -332,6 +434,10 @@ export function summarizePipeline(records: PipelineRecord[]): PipelineSummary {
     avgTokensPerSec: allTps.length > 0 ? allTps.reduce((a, b) => a + b, 0) / allTps.length : 0,
     totalInputTokens,
     totalOutputTokens,
+    avgStylePenalty,
+    cleanRunRate,
+    totalStyleHits,
+    signalCounts,
     totalCostUsd,
     costPerPassUsd: passedRuns > 0 ? totalCostUsd / passedRuns : null,
     byModel,

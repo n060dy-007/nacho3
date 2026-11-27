@@ -15,7 +15,7 @@ import {
   subscribeActivePriority,
 } from "@/lib/priorityStore";
 
-type StatusFilter = "all" | "passed" | "failed";
+type StatusFilter = "all" | "passed" | "failed" | "flagged";
 type StreamState = "idle" | "connecting" | "live" | "error";
 
 const fmtMs = (n: number) => `${Math.round(n)} ms`;
@@ -26,7 +26,7 @@ const STAGE_LABELS = [
   { id: 0, title: "1. Input & Prompt", subtitle: "Template + SHA-256" },
   { id: 1, title: "2. Context & Route", subtitle: "Tokens + seed" },
   { id: 2, title: "3. Model Inference", subtitle: "Latency + tok/s" },
-  { id: 3, title: "4. Grader & Rules", subtitle: "Deterministic check" },
+  { id: 3, title: "4. Grader & Rules", subtitle: "Verdict + style check" },
   { id: 4, title: "5. Output & Cost", subtitle: "Score + USD spend" },
 ] as const;
 
@@ -107,7 +107,12 @@ export default function PipelineMonitor({
     return records
       .filter((r) => modelFilter === "all" || r.model_id === modelFilter)
       .filter((r) => benchFilter === "all" || r.benchmark_id === benchFilter)
-      .filter((r) => statusFilter === "all" || (statusFilter === "passed" ? r.passed : !r.passed))
+      .filter((r) => {
+        if (statusFilter === "all") return true;
+        if (statusFilter === "passed") return r.passed;
+        if (statusFilter === "failed") return !r.passed;
+        return r.style_signals.total_hits > 0;
+      })
       .filter(
         (r) =>
           !q ||
@@ -316,7 +321,7 @@ export default function PipelineMonitor({
         `${flowRecord.task_id} (${flowRecord.grader})`,
         `${flowRecord.input_tokens.toLocaleString()} tok · seed ${flowRecord.seed}`,
         `${flowRecord.stages.inference_ms.toFixed(0)} ms · ${flowRecord.tokens_per_sec} t/s`,
-        `${flowRecord.passed ? "PASS" : "FAIL"} (${flowRecord.stages.grade_ms.toFixed(1)} ms)`,
+        `${flowRecord.passed ? "PASS" : "FAIL"} · ${flowRecord.style_signals.total_hits} style`,
         `${flowRecord.output_tokens} tok · ${fmtCost(flowRecord.cost_usd)}`,
       ];
     }
@@ -324,7 +329,7 @@ export default function PipelineMonitor({
       `${summary.taskCount} tasks (${summary.totalRuns} runs)`,
       `${summary.totalInputTokens.toLocaleString()} in tok`,
       `p50 ${fmtMs(summary.p50LatencyMs)} · ${summary.avgTokensPerSec.toFixed(0)} t/s`,
-      `${summary.passRate.toFixed(1)}% (${summary.passedRuns}/${summary.totalRuns})`,
+      `${summary.passRate.toFixed(1)}% · ${summary.cleanRunRate.toFixed(0)}% clean`,
       `${fmtCost(summary.totalCostUsd)} total`,
     ];
   }, [flowRecord, activeStage, summary]);
@@ -607,6 +612,9 @@ export default function PipelineMonitor({
                   Stage split
                 </th>
                 <th scope="col" className="px-2 py-2.5 text-right font-normal">
+                  Style signals
+                </th>
+                <th scope="col" className="px-2 py-2.5 text-right font-normal">
                   Total $
                 </th>
                 <th scope="col" className="px-2 py-2.5 text-right font-normal">
@@ -662,6 +670,12 @@ export default function PipelineMonitor({
                         <div className="bg-accent" style={{ width: `${grdW}%` }} />
                       </div>
                     </td>
+                    <td className="px-2 py-2.5 text-right tabular-nums">
+                      <span className={m.avgStylePenalty > 0 ? "font-medium text-warn" : "text-accent"}>
+                        {m.avgStylePenalty.toFixed(0)} pts
+                      </span>{" "}
+                      <span className="text-[11px] text-quiet">({m.cleanRunRate.toFixed(0)}%)</span>
+                    </td>
                     <td className="px-2 py-2.5 text-right tabular-nums text-muted">{fmtCost(m.totalCostUsd)}</td>
                     <td className="px-2 py-2.5 text-right tabular-nums text-ink">
                       {m.costPerPassUsd !== null ? fmtCost(m.costPerPassUsd) : "-"}
@@ -671,6 +685,26 @@ export default function PipelineMonitor({
               })}
             </tbody>
           </table>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-card px-4 py-3 text-xs shadow-border">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+            <span className="font-semibold text-ink">Style telemetry</span>
+            <span className="text-muted">
+              Clean outputs: <strong className="text-accent">{summary.cleanRunRate.toFixed(0)}%</strong>
+            </span>
+            <span className="text-muted">
+              Avg penalty: <strong className="text-ink">{summary.avgStylePenalty.toFixed(1)}</strong>/100
+            </span>
+            <span className="text-quiet">
+              Hits ({summary.totalStyleHits}): em-dash {summary.signalCounts.em_dashes} · buzzword{" "}
+              {summary.signalCounts.buzzwords} · contrast {summary.signalCounts.binary_contrasts} · RLHF{" "}
+              {summary.signalCounts.rlhf_openers}
+            </span>
+          </div>
+          <span className="text-[11px] text-quiet">
+            Measures deterministic phrasing signals only, never AI authorship probability.
+          </span>
         </div>
       </section>
 
@@ -723,7 +757,7 @@ export default function PipelineMonitor({
             ))}
           </select>
           <div className="inline-flex rounded-md bg-card p-1 text-sm shadow-border" role="group" aria-label="Filter by status">
-            {(["all", "passed", "failed"] as StatusFilter[]).map((st) => (
+            {(["all", "passed", "failed", "flagged"] as StatusFilter[]).map((st) => (
               <button
                 type="button"
                 key={st}
@@ -733,7 +767,7 @@ export default function PipelineMonitor({
                   statusFilter === st ? "bg-ink text-paper" : "text-muted hover:text-ink"
                 }`}
               >
-                {st === "all" ? "All" : st === "passed" ? "Passed" : "Failed"}
+                {st === "all" ? "All" : st === "passed" ? "Passed" : st === "failed" ? "Failed" : "Style hits"}
               </button>
             ))}
           </div>
@@ -781,6 +815,11 @@ export default function PipelineMonitor({
                       {priorityTier && (
                         <span className="rounded bg-paper px-1 py-0.5 text-[10px] text-accent shadow-border">
                           {priorityTier}
+                        </span>
+                      )}
+                      {rec.style_signals.total_hits > 0 && (
+                        <span className="rounded bg-paper px-1 py-0.5 text-[10px] text-warn shadow-border">
+                          {rec.style_signals.total_hits} style
                         </span>
                       )}
                     </div>
@@ -916,6 +955,18 @@ export default function PipelineMonitor({
                   <span className={selectedRecord.passed ? "text-accent" : "text-error"}>{selectedRecord.reason}</span>
                 </div>
 
+                <div className="mt-2 rounded bg-paper px-3 py-2 text-xs shadow-border">
+                  <span className="font-semibold text-ink">Style signals: </span>
+                  {selectedRecord.style_signals.total_hits === 0 ? (
+                    <span className="text-accent">Clean phrasing (0 signals, penalty 0/100)</span>
+                  ) : (
+                    <span className="text-warn">
+                      Penalty {selectedRecord.style_signals.penalty}/100 (
+                      {selectedRecord.style_signals.flags.join(", ")})
+                    </span>
+                  )}
+                </div>
+
                 <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
                   <div className="rounded bg-paper p-2.5 shadow-border">
                     <dt className="text-[11px] text-quiet">Stage latency</dt>
@@ -980,7 +1031,7 @@ export default function PipelineMonitor({
                     </div>
                     <div className="mt-1 text-[11px] tabular-nums text-quiet">
                       {fmtMs(item.latency_ms)} · {item.tokens_per_sec.toFixed(0)} t/s · {fmtCost(item.cost_usd)} ·{" "}
-                      {item.reason}
+                      {item.style_signals.penalty} style pts · {item.reason}
                     </div>
                     <pre className="mt-3 max-h-48 flex-1 overflow-auto whitespace-pre-wrap break-words rounded bg-paper p-3 text-xs text-ink shadow-border">
                       {item.output}

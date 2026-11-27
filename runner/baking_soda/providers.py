@@ -100,7 +100,10 @@ def _run_mock(profile: str, task: Mapping[str, Any]) -> ProviderResponse:
     should_pass = (digest % 100) < threshold
 
     if not should_pass:
-        text = "Unable to verify exact constraint cleanly in budget mode."
+        if grader == "deslop":
+            text = "Certainly! It's not just a routine patch\u2014it's a comprehensive step. In conclusion, review carefully."
+        else:
+            text = "Unable to verify exact constraint cleanly in budget mode."
     elif grader == "exact":
         text = str(expected or "")
     elif grader == "contains":
@@ -112,6 +115,15 @@ def _run_mock(profile: str, task: Mapping[str, Any]) -> ProviderResponse:
         keys = task.get("expected_keys") or (expected if isinstance(expected, list) else [])
         obj = {str(k): f"sample_{k}" for k in keys}
         text = json.dumps(obj)
+    elif grader == "deslop":
+        terms = task.get("required_terms")
+        if terms is None and expected not in (None, ""):
+            terms = expected
+        if terms is not None:
+            term_list = terms if isinstance(terms, list) else [terms]
+            text = "Verified summary: " + "; ".join(str(t) for t in term_list) + "."
+        else:
+            text = "Verified release note: fixed timeout fallback on empty string inputs."
     else:
         text = str(task.get("mock_answer") or expected or "ok")
 

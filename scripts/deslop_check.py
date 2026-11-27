@@ -35,6 +35,7 @@ EM_DASH_ALLOWLIST = {
 BUZZWORD_SKIP_FILES = {
     "scripts/deslop_check.py",
     "runner/tests/test_deslop_check.py",
+    "runner/baking_soda/graders.py",
 }
 
 PROSE_SCAN_ROOTS = (

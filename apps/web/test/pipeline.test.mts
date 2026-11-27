@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  analyzeStyleSignals,
   exportRecordsJsonl,
   groupRecordsByTask,
   parseRunRecordsJsonl,
@@ -93,15 +94,24 @@ describe("pipeline parsing and stats", () => {
     }
   });
 
-  it("validates integrity of bundled data/pipeline_sample.json", () => {
+  it("validates integrity of bundled data/pipeline_sample.json and computes style signals", () => {
     assert.equal(sampleRaw.sample, true);
     assert.equal(sampleRaw.records.length, 24);
+    const flaggedCount = sampleRaw.records.filter((r) => r.style_signals.total_hits > 0).length;
+    assert.ok(flaggedCount >= 2);
     for (const r of sampleRaw.records) {
       assert.match(r.prompt_sha256, /^[0-9a-f]{64}$/);
       assert.ok(r.prompt.length > 0);
       assert.ok(r.output.length > 0);
+      assert.ok(r.style_signals.penalty >= 0 && r.style_signals.penalty <= 100);
       const stageSum = r.stages.preprocess_ms + r.stages.inference_ms + r.stages.grade_ms;
       assert.ok(Math.abs(stageSum - r.latency_ms) <= 1.5, `stage sum ${stageSum} vs latency ${r.latency_ms}`);
     }
+
+    const detected = analyzeStyleSignals("Certainly! It's not just a patch\u2014it's clearer. In conclusion, ship it.");
+    assert.equal(detected.em_dashes, 1);
+    assert.equal(detected.binary_contrasts, 1);
+    assert.equal(detected.rlhf_openers, 2);
+    assert.ok(detected.penalty >= 60);
   });
 });

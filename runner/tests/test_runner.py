@@ -12,7 +12,7 @@ import unittest
 import urllib.request
 
 from baking_soda.cli import find_repo_root, main
-from baking_soda.graders import grade_response
+from baking_soda.graders import analyze_style_signals, grade_response
 from baking_soda.scoring import normalize_weights, score_models
 from baking_soda.watch import create_watch_server
 
@@ -55,6 +55,28 @@ class GradersTest(unittest.TestCase):
         self.assertTrue(ok)
         fail, _ = grade_response("{\"summary\": \"ok\"}", {"grader": "json_keys", "expected_keys": ["risks"]})
         self.assertFalse(fail)
+
+    def test_deslop_grader_and_style_signals(self) -> None:
+        clean = "Section 9.1(b) caps IP indemnification at 2x annual fees."
+        ok, ok_msg = grade_response(clean, {"grader": "deslop", "required_terms": ["Section 9.1(b)"]})
+        self.assertTrue(ok)
+        self.assertIn("0 style signals", ok_msg)
+
+        sloppy = "Certainly! It's not just a cap\u2014it's a comprehensive framework in Section 9.1(b). In conclusion, let that sink in."
+        sig = analyze_style_signals(sloppy)
+        self.assertEqual(sig["em_dashes"], 1)
+        self.assertEqual(sig["buzzwords"], 1)
+        self.assertEqual(sig["binary_contrasts"], 1)
+        self.assertEqual(sig["rlhf_openers"], 3)
+        self.assertGreater(sig["penalty"], 50)
+
+        fail, fail_msg = grade_response(sloppy, {"grader": "deslop", "max_penalty": 10})
+        self.assertFalse(fail)
+        self.assertIn("style penalty", fail_msg)
+
+        miss, miss_msg = grade_response("Verified summary only.", {"grader": "deslop", "required_terms": ["Section 9.1(b)"]})
+        self.assertFalse(miss)
+        self.assertIn("missing required terms", miss_msg)
 
 
 class ScoringParityTest(unittest.TestCase):
@@ -138,6 +160,8 @@ class CliEndToEndTest(unittest.TestCase):
             self.assertIn("inference_ms", records[0]["stages"])
             self.assertGreater(len(records[0]["prompt"]), 0)
             self.assertIn(records[0]["status"], ("passed", "failed"))
+            self.assertIn("style_signals", records[0])
+            self.assertIn("penalty", records[0]["style_signals"])
 
             server = create_watch_server(records_path, host="127.0.0.1", port=0)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
