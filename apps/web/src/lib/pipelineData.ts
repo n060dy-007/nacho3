@@ -1,5 +1,5 @@
 import raw from "../../../../data/pipeline_sample.json";
-import type { PipelineRecord } from "./pipeline";
+import { normalizePipelineRecord, type PipelineRecord } from "./pipeline";
 
 export type PipelineSampleData = {
   sample: boolean;
@@ -8,4 +8,16 @@ export type PipelineSampleData = {
   records: PipelineRecord[];
 };
 
-export const pipelineSample = raw as unknown as PipelineSampleData;
+const rawRecords = Array.isArray(raw.records) ? raw.records : [];
+const records: PipelineRecord[] = [];
+for (let i = 0; i < rawRecords.length; i++) {
+  const rec = normalizePipelineRecord(rawRecords[i], i);
+  if (rec) records.push(rec);
+}
+
+export const pipelineSample: PipelineSampleData = {
+  sample: Boolean(raw.sample),
+  updated: typeof raw.updated === "string" ? raw.updated : "",
+  suiteName: typeof raw.suiteName === "string" ? raw.suiteName : "pipeline-sample",
+  records,
+};

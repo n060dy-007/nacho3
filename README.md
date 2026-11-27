@@ -10,13 +10,15 @@ Status: proof of concept. During Ring 0 rollout, `/occupations`, `/benchmarks`, 
 apps/web/       Next.js 16 static web app (Flexoki + Paper Mono theme)
 apps/edge/      Cloudflare Worker + Flagship gate + waitlist API (D1 + Turnstile)
 runner/         Zero-dependency Python 3.9+ CLI harness for running local evals
-data/           benchmarks.json (62 benchmarks), occupations.json (21 O*NET roles), leaderboard.json (sample scores)
+data/           benchmarks.json (62 benchmarks), occupations.json (21 O*NET roles), leaderboard.json, pipeline_sample.json
 docs/           rollout.md, waitlist.md, and runner.md
+scripts/        deslop_check.py (deterministic prose, code hygiene, and cross-file drift gate)
 ```
 
 ## Develop
 
 ```sh
+python3 scripts/deslop_check.py                      # AI-Deslop prose, code, and drift gate
 cd apps/web && npm ci && npm test && npm run dev    # unit tests + local dev server
 cd apps/edge && npm ci && npm test                   # Worker gate & waitlist unit tests
 PYTHONPATH=runner python3 -m unittest discover -s runner/tests -v

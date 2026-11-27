@@ -15,6 +15,10 @@ jobs:
           for f in README.md LICENSE LICENSE-DATA.md NOTICE THIRD_PARTY_NOTICES.md; do
             test -f "$f" || { echo "Missing $f"; exit 1; }
           done
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: AI-Deslop gate
+        run: python3 scripts/deslop_check.py
 
   web:
     runs-on: ubuntu-latest

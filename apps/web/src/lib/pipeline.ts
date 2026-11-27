@@ -105,7 +105,8 @@ function asString(val: unknown, fallback = ""): string {
   return typeof val === "string" ? val : fallback;
 }
 
-function normalizeRecord(raw: unknown, index: number): PipelineRecord | null {
+/** Normalize a raw run record into the typed pipeline trace shape. */
+export function normalizePipelineRecord(raw: unknown, index = 0): PipelineRecord | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
   const modelId = asString(r.model_id).trim();
@@ -221,7 +222,7 @@ export function parseRunRecordsJsonl(rawText: string): PipelineParseResult {
 
   const records: PipelineRecord[] = [];
   for (let i = 0; i < rawItems.length; i++) {
-    const rec = normalizeRecord(rawItems[i], i);
+    const rec = normalizePipelineRecord(rawItems[i], i);
     if (!rec) {
       return { ok: false, error: `Record #${i + 1} is missing model_id or task_id.` };
     }
