@@ -7,6 +7,7 @@ import {
   analyzeStyleSignals,
   exportRecordsJsonl,
   groupRecordsByTask,
+  inspectExpectedMatch,
   parseRunRecordsJsonl,
   percentile,
   summarizePipeline,
@@ -113,5 +114,26 @@ describe("pipeline parsing and stats", () => {
     assert.equal(detected.binary_contrasts, 1);
     assert.equal(detected.rlhf_openers, 2);
     assert.ok(detected.penalty >= 60);
+  });
+
+  it("inspects Expected vs Actual criteria and highlights matched segments", () => {
+    const schemaFail = sampleRaw.records.find((r) => r.id === "deepseek-v3-1:schema-json-1");
+    assert.ok(schemaFail);
+    const schemaDiff = inspectExpectedMatch(schemaFail);
+    assert.deepEqual(
+      schemaDiff.checks.map((c) => [c.label, c.matched]),
+      [
+        ["status", true],
+        ["risk_level", true],
+        ["owner", false],
+      ],
+    );
+    assert.ok(schemaDiff.segments.some((s) => s.matched && s.text.includes("status")));
+
+    const toolPass = sampleRaw.records.find((r) => r.id === "gpt-5:tool-call-1");
+    assert.ok(toolPass);
+    const toolDiff = inspectExpectedMatch(toolPass);
+    assert.equal(toolDiff.checks[0]?.matched, true);
+    assert.ok(toolDiff.segments.some((s) => s.matched));
   });
 });

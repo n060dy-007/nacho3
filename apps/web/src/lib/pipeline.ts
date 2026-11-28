@@ -458,3 +458,149 @@ export function groupRecordsByTask(records: PipelineRecord[]): Record<string, Pi
 export function exportRecordsJsonl(records: PipelineRecord[]): string {
   return records.map((r) => JSON.stringify(r)).join("\n");
 }
+
+export type ExpectedCriterionCheck = {
+  label: string;
+  matched: boolean;
+};
+
+export type HighlightedSegment = {
+  text: string;
+  matched: boolean;
+};
+
+export type ExpectedDiffInspection = {
+  checks: ExpectedCriterionCheck[];
+  segments: HighlightedSegment[];
+};
+
+function parseExpectedList(expected: string): string[] {
+  const trimmed = expected.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.map((v) => String(v).trim()).filter(Boolean);
+      }
+    } catch {
+      return [trimmed];
+    }
+  }
+  return [trimmed];
+}
+
+function buildLiteralHighlights(output: string, needles: string[]): HighlightedSegment[] {
+  if (!output || needles.length === 0) return [{ text: output, matched: false }];
+  const ranges: Array<[number, number]> = [];
+  const lowerOut = output.toLowerCase();
+  for (const rawNeedle of needles) {
+    const needle = rawNeedle.toLowerCase();
+    if (!needle) continue;
+    let idx = lowerOut.indexOf(needle);
+    while (idx >= 0) {
+      ranges.push([idx, idx + rawNeedle.length]);
+      idx = lowerOut.indexOf(needle, idx + Math.max(1, rawNeedle.length));
+    }
+  }
+  if (ranges.length === 0) return [{ text: output, matched: false }];
+  ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+
+  const merged: Array<[number, number]> = [];
+  for (const [s, e] of ranges) {
+    const prev = merged[merged.length - 1];
+    if (!prev || s > prev[1]) merged.push([s, e]);
+    else if (e > prev[1]) prev[1] = e;
+  }
+
+  const out: HighlightedSegment[] = [];
+  let cursor = 0;
+  for (const [s, e] of merged) {
+    if (s > cursor) out.push({ text: output.slice(cursor, s), matched: false });
+    out.push({ text: output.slice(s, e), matched: true });
+    cursor = e;
+  }
+  if (cursor < output.length) out.push({ text: output.slice(cursor), matched: false });
+  return out;
+}
+
+/** Compare a record's expected criteria against raw output for diff inspection. */
+export function inspectExpectedMatch(record: PipelineRecord): ExpectedDiffInspection {
+  const output = record.output || "";
+  const grader = record.grader.trim().toLowerCase();
+  const expected = record.expected.trim();
+
+  if (!expected) {
+    return { checks: [], segments: [{ text: output, matched: false }] };
+  }
+
+  if (grader === "json_keys") {
+    const required = parseExpectedList(expected);
+    let parsedKeys: Set<string> | null = null;
+    try {
+      const start = output.indexOf("{");
+      const end = output.lastIndexOf("}");
+      const candidate = start >= 0 && end > start ? output.slice(start, end + 1) : output;
+      const obj: unknown = JSON.parse(candidate);
+      if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+        parsedKeys = new Set(Object.keys(obj));
+      }
+    } catch {
+      parsedKeys = null;
+    }
+
+    const checks = required.map((key) => ({
+      label: key,
+      matched: parsedKeys ? parsedKeys.has(key) : output.toLowerCase().includes(`"${key.toLowerCase()}"`),
+    }));
+    const presentPatterns = checks.filter((c) => c.matched).map((c) => `"${c.label}"`);
+    return {
+      checks,
+      segments: buildLiteralHighlights(output, presentPatterns),
+    };
+  }
+
+  if (grader === "regex") {
+    try {
+      const re = new RegExp(expected, "gi");
+      const matches = Array.from(output.matchAll(re)).filter((m) => m[0].length > 0);
+      if (matches.length === 0) {
+        return {
+          checks: [{ label: `/${expected}/`, matched: false }],
+          segments: [{ text: output, matched: false }],
+        };
+      }
+      const segments: HighlightedSegment[] = [];
+      let cursor = 0;
+      for (const m of matches) {
+        const start = m.index ?? 0;
+        const end = start + m[0].length;
+        if (start > cursor) segments.push({ text: output.slice(cursor, start), matched: false });
+        segments.push({ text: output.slice(start, end), matched: true });
+        cursor = end;
+      }
+      if (cursor < output.length) segments.push({ text: output.slice(cursor), matched: false });
+      return {
+        checks: [{ label: `/${expected}/`, matched: true }],
+        segments,
+      };
+    } catch {
+      return {
+        checks: [{ label: expected, matched: record.passed }],
+        segments: [{ text: output, matched: false }],
+      };
+    }
+  }
+
+  const targets = parseExpectedList(expected);
+  const lowerOut = output.toLowerCase();
+  const checks = targets.map((t) => ({
+    label: t,
+    matched: grader === "exact" ? output.trim().toLowerCase() === t.toLowerCase() : lowerOut.includes(t.toLowerCase()),
+  }));
+  const matchedNeedles = checks.filter((c) => c.matched).map((c) => c.label);
+  return {
+    checks,
+    segments: buildLiteralHighlights(output, matchedNeedles),
+  };
+}
