@@ -50,7 +50,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
       onClick={toggle}
       aria-pressed={theme === null ? undefined : theme === "dark"}
       aria-label={ariaLabel}
-      className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-card px-2.5 text-xs text-muted shadow-border hover:text-ink hover:shadow-border-hover ${className}`}
+      className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md bg-card px-2.5 text-xs text-muted shadow-border hover:text-ink hover:shadow-border-hover ${className}`}
     >
       <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden className="shrink-0">
         <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />

@@ -20,10 +20,10 @@ export default function Home() {
       <MoleculeBackground variant="subtle" />
       <header className="border-b border-line">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
-          <a href="#" className="font-semibold">
+          <a href="#" className="shrink-0 whitespace-nowrap font-semibold">
             Baking Soda <span className="ml-1 font-normal text-quiet">NaHCO₃</span>
           </a>
-          <nav className="hidden gap-5 text-sm text-muted sm:flex">
+          <nav className="hidden items-center gap-5 whitespace-nowrap text-sm text-muted lg:flex">
             <a href="#leaderboard" className="hover:text-ink">Leaderboard</a>
             <a href="#value" className="hover:text-ink">Cost</a>
             <a href="#benchmarks" className="hover:text-ink">Benchmarks</a>

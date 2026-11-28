@@ -20,10 +20,10 @@ export default function PipelinePage() {
       <MoleculeBackground variant="subtle" />
       <header className="border-b border-line">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
-          <Link href="/" className="font-semibold">
+          <Link href="/" className="shrink-0 whitespace-nowrap font-semibold">
             Baking Soda <span className="ml-1 font-normal text-quiet">NaHCO₃</span>
           </Link>
-          <nav className="hidden gap-5 text-sm text-muted sm:flex">
+          <nav className="hidden items-center gap-5 whitespace-nowrap text-sm text-muted lg:flex">
             <a href="#flow" className="hover:text-ink">
               Flow
             </a>

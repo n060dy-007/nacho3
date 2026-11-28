@@ -76,26 +76,15 @@ export default function ProfileQA({
   const transcriptFileRef = useRef<HTMLInputElement | null>(null);
 
   const answers = useMemo(
-    () =>
-      localDraft && localDraft.forRaw === storedRaw
-        ? localDraft.answers
-        : (storedSession?.answers ?? EMPTY_ANSWERS),
+    () => (localDraft && localDraft.forRaw === storedRaw ? localDraft.answers : (storedSession?.answers ?? EMPTY_ANSWERS)),
     [localDraft, storedRaw, storedSession],
   );
-
   const freeform = useMemo(
-    () =>
-      localDraft && localDraft.forRaw === storedRaw
-        ? localDraft.freeform
-        : (storedSession?.freeformTranscript ?? ""),
+    () => (localDraft && localDraft.forRaw === storedRaw ? localDraft.freeform : (storedSession?.freeformTranscript ?? "")),
     [localDraft, storedRaw, storedSession],
   );
-
   const sources = useMemo(
-    () =>
-      localDraft && localDraft.forRaw === storedRaw
-        ? localDraft.sources
-        : (storedSession?.sources ?? {}),
+    () => (localDraft && localDraft.forRaw === storedRaw ? localDraft.sources : (storedSession?.sources ?? {})),
     [localDraft, storedRaw, storedSession],
   );
 

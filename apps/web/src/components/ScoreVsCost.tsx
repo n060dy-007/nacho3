@@ -31,7 +31,7 @@ export default function ScoreVsCost({
 
   const W = 720;
   const H = 360;
-  const pad = { l: 44, r: 24, t: 16, b: 40 };
+  const pad = { l: 44, r: 24, t: 22, b: 40 };
   const prices = models.map((m) => Math.max(m.blendedPrice, 0.01));
   const minP = Math.log10(Math.min(...prices) * 0.7);
   const maxP = Math.log10(Math.max(...prices) * 1.4);
@@ -48,28 +48,32 @@ export default function ScoreVsCost({
   const yTicks: number[] = [];
   for (let s = minS; s <= maxS; s += 5) yTicks.push(s);
 
-  // Greedy label placement: try right, left, then above/below; skip spots that overlap a placed label or point.
+  // Greedy label placement with Paper Mono glyph widths + collision buffer across rendered viewports.
+  type Anchor = "start" | "end" | "middle";
   type Box = { x: number; y: number; w: number; h: number };
   const hit = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  const points: Box[] = models.map((m) => ({ x: x(m.blendedPrice) - 5, y: y(m.sodaScore) - 5, w: 10, h: 10 }));
+  const points: Box[] = models.map((m) => ({ x: x(m.blendedPrice) - 6, y: y(m.sodaScore) - 6, w: 12, h: 12 }));
   const placed: Box[] = [];
   const labels = models.map((m) => {
     const cx = x(m.blendedPrice);
     const cy = y(m.sodaScore);
-    const w = m.name.length * 6.1;
-    const h = 12;
-    const spots: [number, number, "start" | "end"][] = [
-      [cx + 9, cy + 4, "start"],
-      [cx - 9, cy + 4, "end"],
-      [cx + 9, cy - 9, "start"],
-      [cx + 9, cy + 16, "start"],
-      [cx - 9, cy - 9, "end"],
-      [cx - 9, cy + 16, "end"],
-      [cx + 9, cy - 21, "start"],
-      [cx + 9, cy + 28, "start"],
+    const w = m.name.length * 6.8 + 8;
+    const h = 15;
+    const spots: [number, number, Anchor][] = [
+      [cx + 10, cy + 4, "start"],
+      [cx - 10, cy + 4, "end"],
+      [cx + 10, cy - 11, "start"],
+      [cx + 10, cy + 18, "start"],
+      [cx - 10, cy - 11, "end"],
+      [cx - 10, cy + 18, "end"],
+      [cx, cy - 12, "middle"],
+      [cx, cy + 20, "middle"],
+      [cx + 10, cy - 23, "start"],
+      [cx + 10, cy + 30, "start"],
     ];
-    const fits = ([lx, ly, anchor]: (typeof spots)[number]) => {
-      const box = { x: anchor === "start" ? lx : lx - w, y: ly - h + 2, w, h };
+    const fits = ([lx, ly, anchor]: [number, number, Anchor]) => {
+      const boxX = anchor === "start" ? lx : anchor === "end" ? lx - w : lx - w / 2;
+      const box = { x: boxX, y: ly - h + 3, w, h };
       const inside = box.x >= pad.l && box.x + box.w <= W - 4 && box.y >= pad.t && box.y + box.h <= H - pad.b;
       return inside && !placed.some((p) => hit(p, box)) && !points.some((p) => hit(p, box)) ? box : null;
     };
@@ -80,7 +84,7 @@ export default function ScoreVsCost({
         return { x: s[0], y: s[1], anchor: s[2] };
       }
     }
-    return null; // no room: the point keeps its hover title
+    return null;
   });
 
   return (
@@ -106,7 +110,7 @@ export default function ScoreVsCost({
       <text x={W - pad.r} y={H - 4} textAnchor="end" fill="var(--muted)" fontSize={11}>
         USD per 1M tokens, log scale
       </text>
-      <text x={pad.l} y={pad.t - 4} fill="var(--muted)" fontSize={11}>
+      <text x={pad.l} y={pad.t - 6} fill="var(--muted)" fontSize={11}>
         {scoreLabel}
       </text>
       {models.map((m, i) => (

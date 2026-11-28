@@ -83,11 +83,11 @@ export default function BenchmarksPage() {
     <>
       <MoleculeBackground variant="subtle" />
       <header className="border-b border-line">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
-          <Link href="/" className="font-semibold">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6 xl:gap-6">
+          <Link href="/" className="shrink-0 whitespace-nowrap font-semibold">
             Baking Soda <span className="ml-1 font-normal text-quiet">NaHCO₃</span>
           </Link>
-          <nav className="hidden gap-5 text-sm text-muted sm:flex">
+          <nav className="hidden items-center gap-3.5 whitespace-nowrap text-[13px] text-muted lg:flex xl:gap-5 xl:text-sm">
             <a href="#profile-qa" className="hover:text-ink">
               Profile Q&amp;A
             </a>
