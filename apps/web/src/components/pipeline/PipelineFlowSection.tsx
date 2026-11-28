@@ -128,7 +128,11 @@ export default function PipelineFlowSection({
           <span className="font-semibold text-ink">{sourceLabel}</span>
           <span className="text-quiet">·</span>
           <span className="text-muted">
-            {recordsCount} trace records ({summary.passedRuns} passed, {summary.failedRuns} failed)
+            {recordsCount} trace records ({summary.passedRuns} passed, {summary.failedRuns} failed
+            {summary.errorRuns > 0 ? (
+              <span className="font-medium text-error">, {summary.errorRuns} errors</span>
+            ) : null}
+            )
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">

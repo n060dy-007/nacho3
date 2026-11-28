@@ -168,4 +168,31 @@ describe("pipeline parsing and stats", () => {
     assert.equal(gpt5.scores.ruler, 100);
     assert.ok(rawJson.includes('"sample-loop"'));
   });
+
+  it("summarizes provider error records cleanly alongside passed and failed traces", () => {
+    const withError = parseRunRecordsJsonl(
+      JSON.stringify({
+        model_id: "mock-error",
+        benchmark_id: "custom_eval",
+        task_id: "t-err",
+        passed: false,
+        status: "error",
+        reason: "provider error: HTTP 503",
+        input_tokens: 0,
+        output_tokens: 0,
+        latency_ms: 410,
+        cost_usd: 0,
+        output: "",
+      }),
+    );
+    assert.equal(withError.ok, true);
+    if (withError.ok) {
+      const sum = summarizePipeline(withError.records);
+      assert.equal(sum.errorRuns, 1);
+      assert.equal(sum.failedRuns, 0);
+      assert.equal(sum.byModel[0]?.errors, 1);
+      const diff = inspectExpectedMatch(withError.records[0]);
+      assert.equal(diff.segments.length, 1);
+    }
+  });
 });

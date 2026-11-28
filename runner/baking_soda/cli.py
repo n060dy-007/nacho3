@@ -169,6 +169,7 @@ def cmd_run(
     base_url: str | None,
     temperature: float,
     seed: int,
+    retries: int = 2,
 ) -> int:
     suite = _load_json(suite_path)
     tasks = [json.loads(line) for line in tasks_path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -223,19 +224,45 @@ def cmd_run(
                 prompt_sha = compute_prompt_sha256(prompt_text, system_text)
                 preprocess_ms = round((time.perf_counter() - pre_t0) * 1000.0, 2)
 
-                resp = call_provider(spec, task, base_url=base_url, temperature=temperature, seed=seed)
-                model_version = resp.model_version
+                call_t0 = time.perf_counter()
+                try:
+                    resp = call_provider(
+                        spec,
+                        task,
+                        base_url=base_url,
+                        temperature=temperature,
+                        seed=seed,
+                        max_retries=retries,
+                    )
+                    model_version = resp.model_version
+                    grade_t0 = time.perf_counter()
+                    passed, reason = grade_response(resp.text, task)
+                    style_signals = analyze_style_signals(resp.text)
+                    grade_ms = round((time.perf_counter() - grade_t0) * 1000.0, 2)
+                    status = "passed" if passed else "failed"
+                    output_text = resp.text
+                    in_tok = resp.input_tokens
+                    out_tok = resp.output_tokens
+                    inference_ms = round(float(resp.latency_ms), 2)
+                except Exception as exc:
+                    print(
+                        f"WARN [{spec.model_id}:{task.get('id')}]: {exc}",
+                        file=sys.stderr,
+                    )
+                    passed = False
+                    status = "error"
+                    reason = f"provider error: {str(exc)[:220]}"
+                    output_text = ""
+                    style_signals = analyze_style_signals("")
+                    in_tok = 0
+                    out_tok = 0
+                    inference_ms = round((time.perf_counter() - call_t0) * 1000.0, 2)
+                    grade_ms = 0.0
 
-                grade_t0 = time.perf_counter()
-                passed, reason = grade_response(resp.text, task)
-                style_signals = analyze_style_signals(resp.text)
-                grade_ms = round((time.perf_counter() - grade_t0) * 1000.0, 2)
                 per_bench[bid].append(passed)
-
-                inference_ms = round(float(resp.latency_ms), 2)
                 total_ms = round(preprocess_ms + inference_ms + grade_ms, 2)
-                tps = round(resp.output_tokens / (inference_ms / 1000.0), 1) if inference_ms > 0 and resp.output_tokens > 0 else 0.0
-                cost_usd = (resp.input_tokens / 1_000_000.0) * spec.price_in + (resp.output_tokens / 1_000_000.0) * spec.price_out
+                tps = round(out_tok / (inference_ms / 1000.0), 1) if inference_ms > 0 and out_tok > 0 else 0.0
+                cost_usd = (in_tok / 1_000_000.0) * spec.price_in + (out_tok / 1_000_000.0) * spec.price_out
 
                 raw_expected = task.get("expected_keys") if task.get("expected_keys") is not None else task.get("expected", task.get("pattern", ""))
                 expected_str = raw_expected if isinstance(raw_expected, str) else json.dumps(raw_expected)
@@ -255,14 +282,14 @@ def cmd_run(
                     "temperature": temperature,
                     "seed": seed,
                     "passed": passed,
-                    "status": "passed" if passed else "failed",
+                    "status": status,
                     "reason": reason,
-                    "input_tokens": resp.input_tokens,
-                    "output_tokens": resp.output_tokens,
+                    "input_tokens": in_tok,
+                    "output_tokens": out_tok,
                     "latency_ms": total_ms,
                     "tokens_per_sec": tps,
                     "cost_usd": round(cost_usd, 6),
-                    "output": resp.text,
+                    "output": output_text,
                     "style_signals": style_signals,
                     "stages": {
                         "preprocess_ms": preprocess_ms,
@@ -347,9 +374,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--out", type=Path, required=True, help="Output results.json path")
     p_run.add_argument("--records", type=Path, default=None, help="Optional output run_records.jsonl path")
     p_run.add_argument("--base-results", type=Path, default=None, help="Optional base leaderboard/results JSON")
-    p_run.add_argument("--base-url", default=None, help="Custom base URL for openai-compat providers")
+    p_run.add_argument("--base-url", default=None, help="Custom base URL for openai-compat or ollama providers")
     p_run.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature (default 0.0)")
     p_run.add_argument("--seed", type=int, default=42, help="Sampling seed (default 42)")
+    p_run.add_argument("--retries", type=int, default=2, help="Transient retry attempts per request (default 2)")
 
     p_score = sub.add_parser("score", help="Score a results JSON against a suite.json file")
     p_score.add_argument("--suite", type=Path, required=True, help="Input suite.json path")
@@ -384,6 +412,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.base_url,
             args.temperature,
             args.seed,
+            args.retries,
         )
     if args.command == "score":
         results_path = args.results if args.results is not None else (data_dir / "leaderboard.json")

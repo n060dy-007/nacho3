@@ -156,12 +156,22 @@ export default function PipelineTraceInspector({
               </div>
               <span
                 className={`rounded px-2 py-0.5 font-semibold ${
-                  selectedRecord.passed ? "bg-accent text-paper" : "bg-error text-paper"
+                  selectedRecord.status === "error"
+                    ? "bg-warn text-paper"
+                    : selectedRecord.passed
+                      ? "bg-accent text-paper"
+                      : "bg-error text-paper"
                 }`}
               >
-                {selectedRecord.passed ? "PASS" : "FAIL"}
+                {selectedRecord.status === "error" ? "ERROR" : selectedRecord.passed ? "PASS" : "FAIL"}
               </span>
             </div>
+
+            {selectedRecord.status === "error" && (
+              <div role="alert" className="mt-3 rounded border border-warn/40 bg-paper px-3 py-2 text-xs text-warn">
+                Provider call errored cleanly without aborting the suite. Verify API key, endpoint URL, or retry cap.
+              </div>
+            )}
 
             <div className="mt-3 rounded bg-paper px-3 py-2 text-xs shadow-border">
               <span className="font-semibold text-ink">Grader verdict: </span>
@@ -230,10 +240,14 @@ export default function PipelineTraceInspector({
                     <span className="font-semibold text-ink">{item.model_name}</span>
                     <span
                       className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
-                        item.passed ? "bg-accent text-paper" : "bg-error text-paper"
+                        item.status === "error"
+                          ? "bg-warn text-paper"
+                          : item.passed
+                            ? "bg-accent text-paper"
+                            : "bg-error text-paper"
                       }`}
                     >
-                      {item.passed ? "PASS" : "FAIL"}
+                      {item.status === "error" ? "ERROR" : item.passed ? "PASS" : "FAIL"}
                     </span>
                   </div>
                   <div className="mt-1 text-[11px] tabular-nums text-quiet">

@@ -5,6 +5,7 @@ import { control, fmtCost, fmtMs, type StatusFilter } from "./formatters";
 
 type Props = {
   totalRecordsCount: number;
+  errorRunsCount: number;
   filtered: PipelineRecord[];
   maxFilteredLatency: number;
   selectedId: string | null;
@@ -24,6 +25,7 @@ type Props = {
 
 export default function PipelineWaterfallSection({
   totalRecordsCount,
+  errorRunsCount,
   filtered,
   maxFilteredLatency,
   selectedId,
@@ -94,19 +96,29 @@ export default function PipelineWaterfallSection({
           role="group"
           aria-label="Filter by status"
         >
-          {(["all", "passed", "failed", "flagged"] as StatusFilter[]).map((st) => (
-            <button
-              type="button"
-              key={st}
-              onClick={() => onStatusFilterChange(st)}
-              aria-pressed={statusFilter === st}
-              className={`cursor-pointer rounded px-3 py-1 ${
-                statusFilter === st ? "bg-ink text-paper" : "text-muted hover:text-ink"
-              }`}
-            >
-              {st === "all" ? "All" : st === "passed" ? "Passed" : st === "failed" ? "Failed" : "Style hits"}
-            </button>
-          ))}
+          {(["all", "passed", "failed", ...(errorRunsCount > 0 ? (["error"] as const) : []), "flagged"] as StatusFilter[]).map(
+            (st) => (
+              <button
+                type="button"
+                key={st}
+                onClick={() => onStatusFilterChange(st)}
+                aria-pressed={statusFilter === st}
+                className={`cursor-pointer rounded px-3 py-1 ${
+                  statusFilter === st ? "bg-ink text-paper" : "text-muted hover:text-ink"
+                }`}
+              >
+                {st === "all"
+                  ? "All"
+                  : st === "passed"
+                    ? "Passed"
+                    : st === "failed"
+                      ? "Failed"
+                      : st === "error"
+                        ? `Errors (${errorRunsCount})`
+                        : "Style hits"}
+              </button>
+            ),
+          )}
         </div>
       </div>
 
@@ -139,10 +151,14 @@ export default function PipelineWaterfallSection({
                   <div className="flex items-center gap-1.5 truncate">
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                        rec.passed ? "bg-accent text-paper" : "bg-error text-paper"
+                        rec.status === "error"
+                          ? "bg-warn text-paper"
+                          : rec.passed
+                            ? "bg-accent text-paper"
+                            : "bg-error text-paper"
                       }`}
                     >
-                      {rec.passed ? "PASS" : "FAIL"}
+                      {rec.status === "error" ? "ERR" : rec.passed ? "PASS" : "FAIL"}
                     </span>
                     <span className="truncate font-semibold text-ink">{rec.task_id}</span>
                     {priorityTier && (

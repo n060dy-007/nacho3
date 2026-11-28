@@ -1,4 +1,4 @@
-export type StatusFilter = "all" | "passed" | "failed" | "flagged";
+export type StatusFilter = "all" | "passed" | "failed" | "error" | "flagged";
 export type StreamState = "idle" | "connecting" | "live" | "error";
 
 export const fmtMs = (n: number) => `${Math.round(n)} ms`;

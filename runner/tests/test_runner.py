@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
-from contextlib import redirect_stdout
 from pathlib import Path
 import tempfile
 import threading
 import unittest
+from unittest import mock
+import urllib.error
 import urllib.request
 
 from baking_soda.cli import find_repo_root, main
 from baking_soda.graders import analyze_style_signals, grade_response
+from baking_soda.providers import call_provider, parse_model_spec
 from baking_soda.scoring import normalize_weights, score_models
 from baking_soda.watch import create_watch_server
 
@@ -199,6 +202,85 @@ class CliEndToEndTest(unittest.TestCase):
                 )
             self.assertEqual(rc, 0)
             self.assertIn("Gemini 2.5 Pro", buf.getvalue())
+
+    def test_ollama_shorthand_retry_and_nonfatal_error_trace(self) -> None:
+        spec = parse_model_spec("ollama:llama3.2")
+        self.assertTrue(spec.open_weights)
+        self.assertEqual(spec.price_in, 0.0)
+        self.assertEqual(spec.price_out, 0.0)
+
+        class FakeResp:
+            def __init__(self, body: dict[str, object]) -> None:
+                self._raw = json.dumps(body).encode("utf-8")
+
+            def read(self) -> bytes:
+                return self._raw
+
+            def __enter__(self) -> "FakeResp":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+        calls = {"n": 0}
+
+        def fake_urlopen(req: urllib.request.Request, timeout: int = 120) -> FakeResp:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise urllib.error.HTTPError(req.full_url, 429, "rate limited", {}, None)  # type: ignore[arg-type]
+            return FakeResp(
+                {
+                    "model": "llama3.2",
+                    "choices": [{"message": {"content": "VERIFY"}}],
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 2},
+                }
+            )
+
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            mock.patch("time.sleep", return_value=None) as sleep_mock,
+        ):
+            resp = call_provider(spec, {"prompt": "check", "system": ""}, max_retries=2)
+        self.assertEqual(calls["n"], 2)
+        self.assertEqual(resp.text, "VERIFY")
+        sleep_mock.assert_called_once()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            suite_path = tmp_path / "suite.json"
+            tasks_path = tmp_path / "tasks.jsonl"
+            results_path = tmp_path / "results.json"
+            records_path = tmp_path / "records.jsonl"
+
+            main(["--data-dir", str(DATA_DIR), "init", "--occupation", "lawyer", "--out", str(suite_path), "--tasks", str(tasks_path)])
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                rc = main(
+                    [
+                        "--data-dir",
+                        str(DATA_DIR),
+                        "run",
+                        "--suite",
+                        str(suite_path),
+                        "--tasks",
+                        str(tasks_path),
+                        "--model",
+                        "mock:strong",
+                        "--model",
+                        "mock:error",
+                        "--out",
+                        str(results_path),
+                        "--records",
+                        str(records_path),
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            records = [json.loads(ln) for ln in records_path.read_text(encoding="utf-8").splitlines() if ln]
+            error_rows = [r for r in records if r["status"] == "error"]
+            passed_rows = [r for r in records if r["status"] == "passed"]
+            self.assertEqual(len(error_rows), 4)
+            self.assertEqual(len(passed_rows), 4)
+            self.assertIn("provider error", error_rows[0]["reason"])
 
 
 if __name__ == "__main__":

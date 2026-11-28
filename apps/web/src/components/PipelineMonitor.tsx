@@ -95,7 +95,8 @@ export default function PipelineMonitor({
       .filter((r) => {
         if (statusFilter === "all") return true;
         if (statusFilter === "passed") return r.passed;
-        if (statusFilter === "failed") return !r.passed;
+        if (statusFilter === "failed") return r.status === "failed";
+        if (statusFilter === "error") return r.status === "error";
         return r.style_signals.total_hits > 0;
       })
       .filter(
@@ -299,7 +300,7 @@ export default function PipelineMonitor({
         `${flowRecord.task_id} (${flowRecord.grader})`,
         `${flowRecord.input_tokens.toLocaleString()} tok · seed ${flowRecord.seed}`,
         `${flowRecord.stages.inference_ms.toFixed(0)} ms · ${flowRecord.tokens_per_sec} t/s`,
-        `${flowRecord.passed ? "PASS" : "FAIL"} · ${flowRecord.style_signals.total_hits} style`,
+        `${flowRecord.status === "error" ? "ERR" : flowRecord.passed ? "PASS" : "FAIL"} · ${flowRecord.style_signals.total_hits} style`,
         `${flowRecord.output_tokens} tok · ${fmtCost(flowRecord.cost_usd)}`,
       ];
     }
@@ -360,6 +361,7 @@ export default function PipelineMonitor({
 
       <PipelineWaterfallSection
         totalRecordsCount={records.length}
+        errorRunsCount={summary.errorRuns}
         filtered={filtered}
         maxFilteredLatency={maxFilteredLatency}
         selectedId={selectedRecord?.id ?? null}

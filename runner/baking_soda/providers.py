@@ -1,4 +1,4 @@
-"""Zero-dependency model provider adapters using Python standard library urllib."""
+"""Zero-dependency model provider adapters with retries using Python stdlib urllib."""
 
 from __future__ import annotations
 
@@ -11,6 +11,14 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any, Mapping
+
+
+class ProviderCallError(RuntimeError):
+    """Error raised when a model provider request fails."""
+
+    def __init__(self, message: str, *, retryable: bool = False) -> None:
+        super().__init__(message)
+        self.retryable = retryable
 
 
 @dataclass
@@ -40,7 +48,7 @@ def compute_prompt_sha256(prompt: str, system: str = "") -> str:
 
 
 def parse_model_spec(raw: str) -> ModelSpec:
-    """Parse provider:model spec strings such as mock:strong or openai:gpt-5."""
+    """Parse provider:model spec strings such as mock:strong, ollama:llama3.2, or openai:gpt-5."""
     if ":" not in raw:
         raise ValueError(f"Model spec must use provider:model syntax, got '{raw}'")
     provider, model = raw.split(":", 1)
@@ -54,11 +62,17 @@ def parse_model_spec(raw: str) -> ModelSpec:
         "mock:strong": (False, 400000, 1.25, 10.0),
         "mock:fast": (False, 1000000, 0.3, 2.5),
         "mock:budget": (True, 128000, 0.1, 0.5),
+        "mock:error": (False, 128000, 0.0, 0.0),
     }
-    is_open, ctx, p_in, p_out = defaults.get(
-        f"{provider}:{model}",
-        (provider in {"ollama", "vllm", "local"}, 200000, 1.0, 4.0),
-    )
+    if f"{provider}:{model}" in defaults:
+        is_open, ctx, p_in, p_out = defaults[f"{provider}:{model}"]
+    elif provider in {"ollama", "local"}:
+        is_open, ctx, p_in, p_out = (True, 131072, 0.0, 0.0)
+    elif provider == "vllm":
+        is_open, ctx, p_in, p_out = (True, 131072, 0.2, 0.8)
+    else:
+        is_open, ctx, p_in, p_out = (False, 200000, 1.0, 4.0)
+
     return ModelSpec(
         provider=provider,
         model=model,
@@ -70,30 +84,58 @@ def parse_model_spec(raw: str) -> ModelSpec:
     )
 
 
-def _post_json(url: str, headers: dict[str, str], body: dict[str, Any], timeout: int = 120) -> dict[str, Any]:
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={"content-type": "application/json", **headers},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as err:
-        detail = err.read().decode("utf-8", errors="replace")[:400]
-        raise RuntimeError(f"HTTP {err.code} from {url}: {detail}") from err
+def _post_json(
+    url: str,
+    headers: dict[str, str],
+    body: dict[str, Any],
+    *,
+    timeout: int = 120,
+    max_retries: int = 2,
+    backoff_base: float = 0.5,
+) -> dict[str, Any]:
+    encoded = json.dumps(body).encode("utf-8")
+    last_exc: Exception | None = None
+
+    for attempt in range(max_retries + 1):
+        req = urllib.request.Request(
+            url,
+            data=encoded,
+            headers={"content-type": "application/json", **headers},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as err:
+            if getattr(err, "fp", None) is not None:
+                detail = err.read().decode("utf-8", errors="replace")[:400]
+            else:
+                detail = str(err.reason or err)
+            retryable = err.code == 429 or err.code >= 500
+            last_exc = ProviderCallError(f"HTTP {err.code} from {url}: {detail}", retryable=retryable)
+            if not retryable or attempt >= max_retries:
+                raise last_exc from err
+        except (urllib.error.URLError, TimeoutError, OSError) as err:
+            last_exc = ProviderCallError(f"Network error calling {url}: {err}", retryable=True)
+            if attempt >= max_retries:
+                raise last_exc from err
+
+        time.sleep(backoff_base * (2**attempt))
+
+    raise last_exc or ProviderCallError(f"Request failed calling {url}")
 
 
 def _run_mock(profile: str, task: Mapping[str, Any]) -> ProviderResponse:
     """Deterministic offline responder for CI, unit tests, and local smoke runs."""
+    tier = profile.lower()
+    if tier == "error":
+        raise ProviderCallError("Simulated upstream timeout on mock:error profile", retryable=False)
+
     started = time.perf_counter()
     prompt = str(task.get("prompt", ""))
     grader = str(task.get("grader", "exact")).lower()
     expected = task.get("expected")
-    tier = profile.lower()
 
-    # Deterministic failure pattern on mock:fast / mock:budget for realistic differentiation.
     task_id = str(task.get("id", ""))
     digest = int(hashlib.sha256(f"{tier}:{task_id}:{prompt}".encode("utf-8")).hexdigest()[:8], 16)
     threshold = 100 if tier == "strong" else (75 if tier == "fast" else 55)
@@ -137,6 +179,44 @@ def _run_mock(profile: str, task: Mapping[str, Any]) -> ProviderResponse:
     )
 
 
+def _call_openai_chat(
+    *,
+    root: str,
+    api_key: str,
+    spec: ModelSpec,
+    prompt: str,
+    system: str,
+    temperature: float,
+    seed: int,
+    max_retries: int,
+    started: float,
+) -> ProviderResponse:
+    messages: list[dict[str, str]] = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    messages.append({"role": "user", "content": prompt})
+    headers: dict[str, str] = {}
+    if api_key:
+        headers["authorization"] = f"Bearer {api_key}"
+    payload: dict[str, Any] = {
+        "model": spec.model,
+        "messages": messages,
+        "temperature": temperature,
+        "seed": seed,
+    }
+    data = _post_json(f"{root}/chat/completions", headers, payload, max_retries=max_retries)
+    elapsed = (time.perf_counter() - started) * 1000.0
+    choice = data["choices"][0]["message"]["content"]
+    usage = data.get("usage", {})
+    return ProviderResponse(
+        text=str(choice or ""),
+        input_tokens=int(usage.get("prompt_tokens", 0) or 0),
+        output_tokens=int(usage.get("completion_tokens", 0) or 0),
+        latency_ms=round(elapsed, 2),
+        model_version=str(data.get("model", spec.model)),
+    )
+
+
 def call_provider(
     spec: ModelSpec,
     task: Mapping[str, Any],
@@ -144,6 +224,7 @@ def call_provider(
     base_url: str | None = None,
     temperature: float = 0.0,
     seed: int = 42,
+    max_retries: int = 2,
 ) -> ProviderResponse:
     """Invoke a configured provider and return normalized text + usage metrics."""
     if spec.provider == "mock":
@@ -153,41 +234,43 @@ def call_provider(
     system = str(task.get("system", ""))
     started = time.perf_counter()
 
-    if spec.provider in {"openai", "openai-compat"}:
+    if spec.provider == "ollama":
+        host = (base_url or os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434").rstrip("/")
+        root = host if host.endswith("/v1") else f"{host}/v1"
+        return _call_openai_chat(
+            root=root,
+            api_key="",
+            spec=spec,
+            prompt=prompt,
+            system=system,
+            temperature=temperature,
+            seed=seed,
+            max_retries=max_retries,
+            started=started,
+        )
+
+    if spec.provider in {"openai", "openai-compat", "vllm", "local"}:
         api_key = os.environ.get("OPENAI_API_KEY", "")
         if not api_key and spec.provider == "openai":
-            raise RuntimeError("OPENAI_API_KEY is not set")
+            raise ProviderCallError("OPENAI_API_KEY is not set", retryable=False)
         root = (base_url or os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
-        messages: list[dict[str, str]] = []
-        if system:
-            messages.append({"role": "system", "content": system})
-        messages.append({"role": "user", "content": prompt})
-        headers: dict[str, str] = {}
-        if api_key:
-            headers["authorization"] = f"Bearer {api_key}"
-        payload: dict[str, Any] = {
-            "model": spec.model,
-            "messages": messages,
-            "temperature": temperature,
-            "seed": seed,
-        }
-        data = _post_json(f"{root}/chat/completions", headers, payload)
-        elapsed = (time.perf_counter() - started) * 1000.0
-        choice = data["choices"][0]["message"]["content"]
-        usage = data.get("usage", {})
-        return ProviderResponse(
-            text=str(choice or ""),
-            input_tokens=int(usage.get("prompt_tokens", 0) or 0),
-            output_tokens=int(usage.get("completion_tokens", 0) or 0),
-            latency_ms=round(elapsed, 2),
-            model_version=str(data.get("model", spec.model)),
+        return _call_openai_chat(
+            root=root,
+            api_key=api_key,
+            spec=spec,
+            prompt=prompt,
+            system=system,
+            temperature=temperature,
+            seed=seed,
+            max_retries=max_retries,
+            started=started,
         )
 
     if spec.provider == "anthropic":
         api_key = os.environ.get("ANTHROPIC_API_KEY", "")
         if not api_key:
-            raise RuntimeError("ANTHROPIC_API_KEY is not set")
-        payload = {
+            raise ProviderCallError("ANTHROPIC_API_KEY is not set", retryable=False)
+        payload: dict[str, Any] = {
             "model": spec.model,
             "max_tokens": 1024,
             "temperature": temperature,
@@ -199,6 +282,7 @@ def call_provider(
             "https://api.anthropic.com/v1/messages",
             {"x-api-key": api_key, "anthropic-version": "2023-06-01"},
             payload,
+            max_retries=max_retries,
         )
         elapsed = (time.perf_counter() - started) * 1000.0
         blocks = data.get("content", [])
@@ -215,15 +299,15 @@ def call_provider(
     if spec.provider == "gemini":
         api_key = os.environ.get("GEMINI_API_KEY", "")
         if not api_key:
-            raise RuntimeError("GEMINI_API_KEY is not set")
+            raise ProviderCallError("GEMINI_API_KEY is not set", retryable=False)
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{spec.model}:generateContent?key={api_key}"
-        payload: dict[str, Any] = {
+        payload = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {"temperature": temperature},
         }
         if system:
             payload["systemInstruction"] = {"parts": [{"text": system}]}
-        data = _post_json(url, {}, payload)
+        data = _post_json(url, {}, payload, max_retries=max_retries)
         elapsed = (time.perf_counter() - started) * 1000.0
         candidates = data.get("candidates", [])
         parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
@@ -237,4 +321,6 @@ def call_provider(
             model_version=str(data.get("modelVersion", spec.model)),
         )
 
-    raise ValueError(f"Unsupported provider '{spec.provider}'. Expected mock, openai, openai-compat, anthropic, or gemini.")
+    raise ValueError(
+        f"Unsupported provider '{spec.provider}'. Expected mock, ollama, openai, openai-compat, anthropic, or gemini."
+    )

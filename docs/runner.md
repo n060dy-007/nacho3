@@ -25,11 +25,14 @@ PYTHONPATH=runner python3 -m baking_soda init \
 
 Use `provider:model` specs:
 
-- `mock:strong`, `mock:fast`, `mock:budget` (offline deterministic test profiles)
+- `mock:strong`, `mock:fast`, `mock:budget`, `mock:error` (offline deterministic test & error-path profiles)
+- `ollama:llama3.2` (uses `OLLAMA_HOST` or `--base-url`, default `http://127.0.0.1:11434`, `$0.00` token pricing)
 - `openai:gpt-5` (uses `OPENAI_API_KEY` and optional `OPENAI_BASE_URL`)
-- `openai-compat:deepseek-chat` (set `OPENAI_BASE_URL` or `--base-url`, e.g. Ollama, vLLM, OpenRouter)
+- `openai-compat:deepseek-chat` (set `OPENAI_BASE_URL` or `--base-url`, e.g. vLLM, OpenRouter)
 - `anthropic:claude-sonnet-4-5` (uses `ANTHROPIC_API_KEY`)
 - `gemini:gemini-2.5-pro` (uses `GEMINI_API_KEY`)
+
+Transient HTTP `429` / `5xx` and network errors retry automatically with exponential backoff (`--retries 2` default). If a task still errors, `baking-soda run` records a non-fatal `"status": "error"` row in `run_records.jsonl` and continues with the rest of the run.
 
 ```sh
 PYTHONPATH=runner python3 -m baking_soda run \
