@@ -11,6 +11,8 @@ import type { SavedProfile, Sort, SortKey } from "@/components/occupations/forma
 import type { DirectoryBenchmark } from "@/lib/benchmarks";
 import type { Benchmark, Model, RankedModel } from "@/lib/data";
 import { getOccupationFamilies } from "@/lib/occupations";
+import { parseRunRecordsJsonl } from "@/lib/pipeline";
+import { buildCustomTasksJsonl, downloadTextFile, pipelineRecordsToResultsOverlay } from "@/lib/suiteTasks";
 import {
   getActivePriorityServerSnapshot,
   getActivePrioritySnapshot,
@@ -297,13 +299,7 @@ export default function OccupationScorer({
       activeCatalog,
       directoryById,
     );
-    const blob = new Blob([suiteText], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${selectedRole ? selectedRole.id : "custom"}-suite.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(`${selectedRole ? selectedRole.id : "custom"}-suite.json`, suiteText, "application/json");
   }
 
   function saveCurrentProfile(e: React.FormEvent) {
@@ -331,15 +327,25 @@ export default function OccupationScorer({
   async function handleResultsFile(file: File | undefined) {
     if (!file) return;
     try {
-      const res = parseLocalResultsJson(await file.text(), benchmarks);
-      if (!res.ok) {
-        setLocalError(res.error);
+      const text = await file.text();
+      const res = parseLocalResultsJson(text, benchmarks);
+      if (res.ok) {
+        setLocalError(null);
+        setLocalOverlay({ fileName: file.name, data: res.data });
+        setCompareAId(null);
+        setCompareBId(null);
         return;
       }
-      setLocalError(null);
-      setLocalOverlay({ fileName: file.name, data: res.data });
-      setCompareAId(null);
-      setCompareBId(null);
+      const traceRes = parseRunRecordsJsonl(text);
+      if (traceRes.ok) {
+        const { overlay } = pipelineRecordsToResultsOverlay(traceRes.records, benchmarks, file.name);
+        setLocalError(null);
+        setLocalOverlay({ fileName: `${file.name} (from traces)`, data: overlay });
+        setCompareAId(null);
+        setCompareBId(null);
+        return;
+      }
+      setLocalError(res.error);
     } catch {
       setLocalError("Could not read the selected file.");
     }
@@ -501,6 +507,16 @@ export default function OccupationScorer({
         }}
         onCopyShareLink={() => void copyShareLink()}
         onDownloadSuite={downloadSuite}
+        onDownloadTasks={() => {
+          const jsonl = buildCustomTasksJsonl({
+            roleId: selectedRole ? selectedRole.id : "custom",
+            roleTitle: selectedRole?.title ?? "Custom profile",
+            topBenchmarkId: activeBenchmarks[0]?.id ?? "custom_eval",
+            failureHint: storedSession?.answers.failure ?? "",
+            includeDeslop: true,
+          });
+          downloadTextFile(`${selectedRole ? selectedRole.id : "custom"}-tasks.jsonl`, jsonl, "application/x-ndjson");
+        }}
         profileNameInput={profileNameInput}
         onProfileNameInput={setProfileNameInput}
         savedProfiles={savedProfiles}

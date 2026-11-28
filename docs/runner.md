@@ -62,7 +62,7 @@ Then click **Connect live** on `https://nacho3.org/pipeline`. Both file loading 
 
 ### 6. Load model scores in `/occupations`
 
-Open `https://nacho3.org/occupations`, click **Load results.json**, and pick `./results.json`. The file is parsed client-side inside your browser and never uploaded.
+Open `https://nacho3.org/occupations`, click **Load results / .jsonl**, and pick either `./results.json` or `./run_records.jsonl`. You can also export `suite.json` and starter `custom_tasks.jsonl` (including a `deslop` style-signal check) directly from Profile Q&A or `/occupations`, and convert inspected `/pipeline` traces into `results.json`. Everything parses client-side inside your browser and is never uploaded.
 
 ## Task JSONL Schema (`custom_tasks.jsonl`)
 

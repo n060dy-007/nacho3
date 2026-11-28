@@ -13,6 +13,8 @@ import {
   summarizePipeline,
   type PipelineRecord,
 } from "../src/lib/pipeline.ts";
+import type { ScoreBenchmark } from "../src/lib/scoring.ts";
+import { buildCustomTasksJsonl, pipelineRecordsToResultsOverlay } from "../src/lib/suiteTasks.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "../../..");
@@ -135,5 +137,35 @@ describe("pipeline parsing and stats", () => {
     const toolDiff = inspectExpectedMatch(toolPass);
     assert.equal(toolDiff.checks[0]?.matched, true);
     assert.ok(toolDiff.segments.some((s) => s.matched));
+  });
+
+  it("generates custom_tasks.jsonl with deslop task and converts run_records to results overlay", () => {
+    const jsonl = buildCustomTasksJsonl({
+      roleId: "lawyer",
+      roleTitle: "Lawyer",
+      topBenchmarkId: "ruler",
+      failureHint: "Missed carve-out on page 80",
+      includeDeslop: true,
+    });
+    const parsedTasks = jsonl
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as { id: string; grader: string; max_penalty?: number });
+    assert.equal(parsedTasks.length, 4);
+    const deslopTask = parsedTasks.find((t) => t.grader === "deslop");
+    assert.ok(deslopTask);
+    assert.equal(deslopTask.max_penalty, 0);
+
+    const baseCatalog: ScoreBenchmark[] = [
+      { id: "ruler", name: "RULER", short: "RULER", category: "Long Context", weight: 0.25 },
+      { id: "ifeval", name: "IFEval", short: "IFEval", category: "Formatting", weight: 0.25 },
+    ];
+    const { overlay, rawJson } = pipelineRecordsToResultsOverlay(sampleRaw.records, baseCatalog, "sample-loop");
+    assert.equal(overlay.models.length, 4);
+    assert.equal(overlay.meta.recordCount, 24);
+    const gpt5 = overlay.models.find((m) => m.id === "gpt-5");
+    assert.ok(gpt5);
+    assert.equal(gpt5.scores.ruler, 100);
+    assert.ok(rawJson.includes('"sample-loop"'));
   });
 });

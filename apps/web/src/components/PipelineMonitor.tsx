@@ -6,6 +6,7 @@ import PipelineModelsSection from "@/components/pipeline/PipelineModelsSection";
 import PipelineTraceInspector from "@/components/pipeline/PipelineTraceInspector";
 import PipelineWaterfallSection from "@/components/pipeline/PipelineWaterfallSection";
 import { fmtCost, fmtMs, type StatusFilter, type StreamState } from "@/components/pipeline/formatters";
+import { data as leaderboardData } from "@/lib/data";
 import {
   exportRecordsJsonl,
   groupRecordsByTask,
@@ -13,6 +14,7 @@ import {
   summarizePipeline,
   type PipelineRecord,
 } from "@/lib/pipeline";
+import { downloadTextFile, pipelineRecordsToResultsOverlay } from "@/lib/suiteTasks";
 import {
   getActivePriorityServerSnapshot,
   getActivePrioritySnapshot,
@@ -272,13 +274,13 @@ export default function PipelineMonitor({
 
   function downloadFilteredJsonl() {
     const content = exportRecordsJsonl(filtered);
-    const blob = new Blob([content + "\n"], { type: "application/x-ndjson" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "filtered_run_records.jsonl";
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile("filtered_run_records.jsonl", content + "\n", "application/x-ndjson");
+  }
+
+  function downloadResultsJson() {
+    const pool = filtered.length > 0 ? filtered : records;
+    const { rawJson } = pipelineRecordsToResultsOverlay(pool, leaderboardData.benchmarks, initialSuiteName);
+    downloadTextFile("results.json", rawJson, "application/json");
   }
 
   async function copySha(sha: string) {
@@ -337,6 +339,7 @@ export default function PipelineMonitor({
         stageValues={stageValues}
         onFileUpload={(f) => void handleFileUpload(f)}
         onDownloadJsonl={downloadFilteredJsonl}
+        onDownloadResultsJson={downloadResultsJson}
         onRevertToSample={revertToSample}
         onConnectLive={() => void connectLiveStream()}
         onDisconnectLive={disconnectStream}

@@ -61,6 +61,15 @@ def _starter_tasks_for_occupation(occupation: Mapping[str, Any]) -> list[dict[st
             "expected": 180,
             "tolerance": 0.01,
         },
+        {
+            "id": f"{role_id}-deslop",
+            "benchmark_id": "ifeval",
+            "system": f"Write plain factual prose for a {title}. Avoid filler openers, stock slogans, and em-dashes.",
+            "prompt": f"Write a crisp two-sentence status note for a {title} listing two completed checks and one open blocker. Include the phrase '{title}'.",
+            "grader": "deslop",
+            "max_penalty": 0,
+            "required_terms": [title],
+        },
     ]
 
 

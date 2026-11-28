@@ -150,11 +150,12 @@ class CliEndToEndTest(unittest.TestCase):
             results = json.loads(results_path.read_text(encoding="utf-8"))
             self.assertEqual(results["sample"], False)
             self.assertEqual(len(results["models"]), 2)
-            self.assertEqual(results["meta"]["recordCount"], 6)
+            self.assertEqual(results["meta"]["recordCount"], 8)
             self.assertIn("custom_eval", results["models"][0]["scores"])
 
             records = [json.loads(line) for line in records_path.read_text(encoding="utf-8").splitlines() if line]
-            self.assertEqual(len(records), 6)
+            self.assertEqual(len(records), 8)
+            self.assertTrue(any(r["grader"] == "deslop" for r in records))
             self.assertEqual(len(records[0]["prompt_sha256"]), 64)
             self.assertIn("stages", records[0])
             self.assertIn("inference_ms", records[0]["stages"])
@@ -173,12 +174,12 @@ class CliEndToEndTest(unittest.TestCase):
                     self.assertEqual(resp.headers.get("Access-Control-Allow-Origin"), "*")
                     health = json.loads(resp.read().decode("utf-8"))
                     self.assertEqual(health["ok"], True)
-                    self.assertEqual(health["records"], 6)
+                    self.assertEqual(health["records"], 8)
 
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/records", timeout=5) as resp:
                     self.assertEqual(resp.status, 200)
                     payload = json.loads(resp.read().decode("utf-8"))
-                    self.assertEqual(len(payload["records"]), 6)
+                    self.assertEqual(len(payload["records"]), 8)
             finally:
                 server.shutdown()
                 server.server_close()

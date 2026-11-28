@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { PipelineRecord, PipelineSummary } from "@/lib/pipeline";
 import { STAGE_LABELS, type StreamState } from "./formatters";
 
@@ -23,6 +24,7 @@ type Props = {
   stageValues: string[];
   onFileUpload: (file: File | undefined) => void;
   onDownloadJsonl: () => void;
+  onDownloadResultsJson: () => void;
   onRevertToSample: () => void;
   onConnectLive: () => void;
   onDisconnectLive: () => void;
@@ -52,6 +54,7 @@ export default function PipelineFlowSection({
   stageValues,
   onFileUpload,
   onDownloadJsonl,
+  onDownloadResultsJson,
   onRevertToSample,
   onConnectLive,
   onDisconnectLive,
@@ -95,6 +98,19 @@ export default function PipelineFlowSection({
           >
             Export .jsonl
           </button>
+          <button
+            type="button"
+            onClick={onDownloadResultsJson}
+            className="h-9 cursor-pointer rounded-md bg-card px-3 text-ink shadow-border hover:shadow-border-hover"
+          >
+            Export results.json
+          </button>
+          <Link
+            href="/occupations"
+            className="inline-flex h-9 items-center rounded-md bg-card px-3 text-muted shadow-border hover:text-ink hover:shadow-border-hover"
+          >
+            Score in /occupations →
+          </Link>
           {isLocalOverride && (
             <button
               type="button"

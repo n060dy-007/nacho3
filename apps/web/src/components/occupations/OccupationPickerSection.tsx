@@ -42,6 +42,7 @@ type Props = {
   onSetEqualWeights: () => void;
   onCopyShareLink: () => void;
   onDownloadSuite: () => void;
+  onDownloadTasks: () => void;
   profileNameInput: string;
   onProfileNameInput: (v: string) => void;
   savedProfiles: SavedProfile[];
@@ -81,6 +82,7 @@ export default function OccupationPickerSection({
   onSetEqualWeights,
   onCopyShareLink,
   onDownloadSuite,
+  onDownloadTasks,
   profileNameInput,
   onProfileNameInput,
   savedProfiles,
@@ -102,9 +104,9 @@ export default function OccupationPickerSection({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".json,application/json"
+            accept=".json,.jsonl,.ndjson,application/json,text/plain"
             className="hidden"
-            aria-label="Load local results.json file"
+            aria-label="Load local results.json or run_records.jsonl file"
             onChange={(e) => {
               onResultsFile(e.target.files?.[0]);
               e.target.value = "";
@@ -115,8 +117,14 @@ export default function OccupationPickerSection({
             onClick={() => fileInputRef.current?.click()}
             className="h-9 cursor-pointer rounded-md bg-card px-3 text-xs text-accent shadow-border hover:shadow-border-hover"
           >
-            Load results.json
+            Load results / .jsonl
           </button>
+          <Link
+            href="/pipeline"
+            className="inline-flex h-9 items-center rounded-md bg-card px-3 text-xs text-muted shadow-border hover:text-ink hover:shadow-border-hover"
+          >
+            Inspect traces →
+          </Link>
           <button
             type="button"
             onClick={onSelectCustomRole}
@@ -369,6 +377,13 @@ export default function OccupationPickerSection({
                 className="h-8 cursor-pointer rounded-md bg-accent px-3 font-semibold text-paper hover:opacity-90"
               >
                 Download suite.json
+              </button>
+              <button
+                type="button"
+                onClick={onDownloadTasks}
+                className="h-8 cursor-pointer rounded-md bg-paper px-2.5 text-ink shadow-border hover:shadow-border-hover"
+              >
+                Download tasks.jsonl
               </button>
             </div>
           </div>

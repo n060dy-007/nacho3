@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import ProfileQASummary from "@/components/ProfileQASummary";
 import {
   analyzeProfileTranscript,
   EMPTY_ANSWERS,
@@ -20,72 +20,15 @@ import {
   saveActivePriority,
   subscribeActivePriority,
 } from "@/lib/priorityStore";
-import type { OccupationProfile, ScoreBenchmark } from "@/lib/scoring";
-
-type VoiceSupport = "both" | "rec" | "tts" | "none";
-
-interface SpeechRecognitionAlternativeLike {
-  transcript: string;
-}
-
-interface SpeechRecognitionResultLike {
-  isFinal: boolean;
-  0: SpeechRecognitionAlternativeLike;
-}
-
-interface SpeechRecognitionEventLike {
-  resultIndex: number;
-  results: ArrayLike<SpeechRecognitionResultLike>;
-}
-
-interface SpeechRecognitionErrorEventLike {
-  error: string;
-}
-
-interface SpeechRecognitionLike {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((ev: SpeechRecognitionErrorEventLike) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
-
-declare global {
-  interface Window {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  }
-}
-
-function getSpeechCtor(): SpeechRecognitionCtor | undefined {
-  if (typeof window === "undefined") return undefined;
-  return window.SpeechRecognition ?? window.webkitSpeechRecognition;
-}
-
-const subscribeNoop = () => () => {};
-
-function getVoiceSupportSnapshot(): VoiceSupport {
-  if (typeof window === "undefined") return "none";
-  const hasRec = Boolean(window.SpeechRecognition ?? window.webkitSpeechRecognition);
-  const hasTts = "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function";
-  if (hasRec && hasTts) return "both";
-  if (hasRec) return "rec";
-  if (hasTts) return "tts";
-  return "none";
-}
-
-const getVoiceSupportServerSnapshot = (): VoiceSupport => "none";
-
-const TIER_STYLE = {
-  P1: "bg-accent text-paper font-semibold",
-  P2: "bg-ink text-paper font-semibold",
-  P3: "bg-paper text-muted shadow-border",
-} as const;
+import { buildOccupationSuiteJson, type OccupationProfile, type ScoreBenchmark } from "@/lib/scoring";
+import {
+  getSpeechCtor,
+  getVoiceSupportServerSnapshot,
+  getVoiceSupportSnapshot,
+  subscribeNoop,
+  type SpeechRecognitionLike,
+} from "@/lib/speechSupport";
+import { buildCustomTasksJsonl, downloadTextFile } from "@/lib/suiteTasks";
 
 export default function ProfileQA({
   mode,
@@ -378,13 +321,33 @@ export default function ProfileQA({
 
   function downloadTranscriptMd() {
     const md = formatTranscriptMarkdown(answers, freeform, derivedPriority);
-    const blob = new Blob([md], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "profile-qa-transcript.md";
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile("profile-qa-transcript.md", md, "text/markdown");
+  }
+
+  function downloadPrioritySuite() {
+    const matchedRole = occupations.find((o) => o.id === derivedPriority.primaryRoleId);
+    const label = derivedPriority.blendRoleTitle
+      ? `${derivedPriority.primaryRoleTitle} (${100 - derivedPriority.blendPct}%) + ${derivedPriority.blendRoleTitle} (${derivedPriority.blendPct}%)`
+      : derivedPriority.primaryRoleTitle;
+    const suiteText = buildOccupationSuiteJson(
+      label,
+      matchedRole?.soc ?? null,
+      derivedPriority.weights,
+      benchmarks,
+      new Map(),
+    );
+    downloadTextFile(`${derivedPriority.primaryRoleId || "profile"}-suite.json`, suiteText, "application/json");
+  }
+
+  function downloadPriorityTasks() {
+    const jsonl = buildCustomTasksJsonl({
+      roleId: derivedPriority.primaryRoleId,
+      roleTitle: derivedPriority.primaryRoleTitle,
+      topBenchmarkId: derivedPriority.priorities[0]?.benchmarkId,
+      failureHint: answers.failure ?? "",
+      includeDeslop: true,
+    });
+    downloadTextFile(`${derivedPriority.primaryRoleId || "profile"}-tasks.jsonl`, jsonl, "application/x-ndjson");
   }
 
   const canRecord = voiceSupport === "both" || voiceSupport === "rec";
@@ -665,136 +628,18 @@ export default function ProfileQA({
           </div>
         </div>
 
-        <aside aria-label="Derived User Profile Priority" className="min-w-0 rounded-[10px] bg-card p-5 shadow-border">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-3">
-            <div>
-              <h3 className="font-semibold">User profile priority</h3>
-              <p className="text-xs text-muted">
-                {derivedPriority.hasSignals
-                  ? derivedPriority.blendRoleTitle
-                    ? `${100 - derivedPriority.blendPct}% ${derivedPriority.primaryRoleTitle} + ${derivedPriority.blendPct}% ${derivedPriority.blendRoleTitle}`
-                    : `Matched role: ${derivedPriority.primaryRoleTitle}`
-                  : "Waiting for your voice or text answers"}
-              </p>
-            </div>
-            {derivedPriority.hasSignals && (
-              <span className="text-xs font-semibold text-accent">
-                {derivedPriority.priorities.length} priority axes
-              </span>
-            )}
-          </div>
-
-          {!derivedPriority.hasSignals ? (
-            <div className="mt-4 space-y-3 text-xs text-muted">
-              <p>
-                Speak or type into the Profile Q&amp;A, paste a `.vtt`/`.txt` transcript, or pick one of the sample roles
-                above to compute your personal benchmark priority stack.
-              </p>
-              <p>
-                Once set, your profile priority automatically organizes benchmarks in both{" "}
-                <Link href="/benchmarks" className="text-accent hover:underline">
-                  /benchmarks
-                </Link>{" "}
-                and{" "}
-                <Link href="/occupations" className="text-accent hover:underline">
-                  /occupations
-                </Link>
-                .
-              </p>
-            </div>
-          ) : (
-            <div className="mt-4">
-              <div className="flex flex-wrap gap-1.5 text-[11px]">
-                <span className="rounded bg-paper px-2 py-0.5 text-ink shadow-border">
-                  Access: {derivedPriority.constraints.access}
-                </span>
-                {derivedPriority.constraints.minContext && (
-                  <span className="rounded bg-paper px-2 py-0.5 text-ink shadow-border">
-                    Context &gt;= {derivedPriority.constraints.minContext >= 1_000_000 ? "1M" : "200K"}
-                  </span>
-                )}
-                <span className="rounded bg-paper px-2 py-0.5 text-ink shadow-border">
-                  Cost: {derivedPriority.constraints.costPriority}
-                  {derivedPriority.constraints.maxPrice !== null ? ` <= $${derivedPriority.constraints.maxPrice}/1M` : ""}
-                </span>
-              </div>
-
-              <ul className="mt-4 space-y-2.5 text-xs">
-                {derivedPriority.priorities.slice(0, 6).map((item) => (
-                  <li key={item.benchmarkId} className="rounded-md bg-paper px-3 py-2 shadow-border">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className={`rounded px-1.5 py-0.5 text-[10px] ${TIER_STYLE[item.tier]}`}>
-                          {item.tier}
-                        </span>
-                        <span className="font-semibold text-ink">{item.name}</span>
-                      </div>
-                      <span className="font-semibold tabular-nums text-accent">{item.sharePct}%</span>
-                    </div>
-                    {item.evidence.length > 0 && (
-                      <p className="mt-1 text-[11px] text-muted">
-                        From transcript: &ldquo;{item.evidence.join('", "')}&rdquo;
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-4 flex flex-wrap gap-2 text-xs">
-                {mode === "occupations" ? (
-                  <button
-                    type="button"
-                    onClick={commitPriorityAction}
-                    className="h-9 cursor-pointer rounded-md bg-accent px-3 font-semibold text-paper hover:opacity-90"
-                  >
-                    Apply priority to model scores
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={commitPriorityAction}
-                      className="h-9 cursor-pointer rounded-md bg-accent px-3 font-semibold text-paper hover:opacity-90"
-                    >
-                      Organize directory by priority
-                    </button>
-                    {onAddTopToSuite && (
-                      <button
-                        type="button"
-                        onClick={commitAddSuiteAction}
-                        className="h-9 cursor-pointer rounded-md bg-paper px-3 font-medium text-ink shadow-border hover:shadow-border-hover"
-                      >
-                        Load priorities into suite.json
-                      </button>
-                    )}
-                    <Link
-                      href="/occupations"
-                      onClick={commitPriorityAction}
-                      className="inline-flex h-9 items-center rounded-md bg-paper px-3 text-accent shadow-border hover:shadow-border-hover"
-                    >
-                      Score models for this priority →
-                    </Link>
-                  </>
-                )}
-
-                <button
-                  type="button"
-                  onClick={copyTranscript}
-                  className="h-9 cursor-pointer rounded-md bg-paper px-2.5 text-muted shadow-border hover:text-ink"
-                >
-                  {copiedTranscript ? "Copied transcript" : "Copy transcript"}
-                </button>
-                <button
-                  type="button"
-                  onClick={downloadTranscriptMd}
-                  className="h-9 cursor-pointer rounded-md bg-paper px-2.5 text-muted shadow-border hover:text-ink"
-                >
-                  Download .md
-                </button>
-              </div>
-            </div>
-          )}
-        </aside>
+        <ProfileQASummary
+          mode={mode}
+          derivedPriority={derivedPriority}
+          hasAddToSuite={Boolean(onAddTopToSuite)}
+          copiedTranscript={copiedTranscript}
+          onCommitPriority={commitPriorityAction}
+          onCommitAddSuite={commitAddSuiteAction}
+          onDownloadSuite={downloadPrioritySuite}
+          onDownloadTasks={downloadPriorityTasks}
+          onCopyTranscript={() => void copyTranscript()}
+          onDownloadTranscriptMd={downloadTranscriptMd}
+        />
       </div>
     </section>
   );
