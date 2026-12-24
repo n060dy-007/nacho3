@@ -146,9 +146,20 @@ export default function OccupationsPage() {
           <Link href="/pipeline" className="hover:text-ink">
             Pipeline
           </Link>
+          <Link href="/status" className="hover:text-ink">
+            Status
+          </Link>
           <Link href="/privacy" className="hover:text-ink">
             Privacy
           </Link>
+          <a
+            href="https://github.com/n060dy-007/nacho3"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-ink"
+          >
+            GitHub
+          </a>
           <span className="ml-auto">Code: Apache-2.0. Data: CC BY 4.0.</span>
         </div>
       </footer>

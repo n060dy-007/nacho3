@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-11-22",
+  "sample": true,
+  "counts": {
+    "benchmarks": 62,
+    "occupations": 21,
+    "models": 12,
+    "leaderboardBenchmarks": 10,
+    "samplePipelineRuns": 24,
+    "graders": 6
+  },
+  "graders": [
+    "exact",
+    "contains",
+    "regex",
+    "number",
+    "json_keys",
+    "deslop"
+  ],
+  "datasetSha256": "48573d0b79b6a220975c1a26cdb208f909ffd09103ba7177a0476d584d7e1f64",
+  "files": {
+    "data/benchmarks.json": {
+      "sha256": "4f9344c21dd9b5b53f7099d2c3d318d04ea791e4ba1d404b685d8dded242917e",
+      "bytes": 51911
+    },
+    "data/occupations.json": {
+      "sha256": "0727e9a438636105f628c6444af3df71df73b0af7f46f3397cdc25c6437a05ef",
+      "bytes": 20444
+    },
+    "data/leaderboard.json": {
+      "sha256": "f267b97b646940836527360cfad7747349f1a944f6c260bcd83ca65001e0f185",
+      "bytes": 10004
+    },
+    "data/pipeline_sample.json": {
+      "sha256": "96fadca54b09db2c45d7e02528ca9f32999300af531de4825045de9970ca8704",
+      "bytes": 34878
+    }
+  }
+}

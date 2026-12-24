@@ -136,10 +136,14 @@ export default function Home() {
               <p className="mt-1">A weighted mean of the benchmark scores: {weights}.</p>
             </div>
             <div>
-              <h3 className="font-semibold text-ink">Run records (planned)</h3>
+              <h3 className="font-semibold text-ink">Run records</h3>
               <p className="mt-1">
-                Each run will store the model version, a hash of the prompt template, sampling settings, the seed,
-                the cost, and the raw outputs, so anyone can rerun it.
+                Every local runner execution writes <code>run_records.jsonl</code> with model version, prompt SHA-256
+                hash, sampling settings, seed, latency splits, cost, and raw outputs, viewable in{" "}
+                <Link href="/pipeline" className="text-accent hover:underline">
+                  /pipeline
+                </Link>
+                .
               </p>
             </div>
             <div>
@@ -156,6 +160,17 @@ export default function Home() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-4 py-6 text-xs text-quiet sm:px-6">
           <span className="text-ink">Baking Soda, NaCHO3.org</span>
+          <Link href="/status" className="hover:text-ink">
+            Status
+          </Link>
+          <a
+            href="https://github.com/n060dy-007/nacho3"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-ink"
+          >
+            GitHub
+          </a>
           <span>Code: Apache-2.0. Results and data: CC BY 4.0.</span>
           <span className="ml-auto">Third-party benchmarks keep their original licenses.</span>
         </div>

@@ -19,6 +19,8 @@ jobs:
         with: { python-version: "3.12" }
       - name: AI-Deslop gate
         run: python3 scripts/deslop_check.py
+      - name: Benchmark integrity & canary monitor
+        run: python3 scripts/benchmark_monitor.py
 
   web:
     runs-on: ubuntu-latest

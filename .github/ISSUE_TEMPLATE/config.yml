@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security Vulnerability (Private Advisory)
+    url: https://github.com/n060dy-007/nacho3/security/advisories/new
+    about: Report security issues privately instead of opening a public issue.
+  - name: Live Benchmark Status
+    url: https://nacho3.org/status
+    about: Check Cloudflare Worker health, cron monitor history, and dataset SHA-256 hashes.

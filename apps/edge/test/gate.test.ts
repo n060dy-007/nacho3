@@ -78,6 +78,11 @@ describe("helpers", () => {
     expect(isPublicPage("/pipeline/")).toBe(true);
     expect(isPublicPage("/pipeline.txt")).toBe(true);
     expect(isPublicPage("/pipeline/__next.page.txt")).toBe(true);
+    expect(isPublicPage("/status")).toBe(true);
+    expect(isPublicPage("/status/")).toBe(true);
+    expect(isPublicPage("/status.txt")).toBe(true);
+    expect(isPublicPage("/status/__next.page.txt")).toBe(true);
+    expect(isPublicPage("/monitor-manifest.json")).toBe(true);
     expect(isPublicPage("/privacy")).toBe(true);
     expect(isPublicPage("/privacy.txt")).toBe(true);
     expect(isPublicPage("/")).toBe(false);

@@ -46,9 +46,34 @@ export default function Privacy() {
 
       <h2 className="mt-6 font-semibold">Your choices</h2>
       <p className="mt-2 text-muted">
-        Every email has a link to unsubscribe or delete your data immediately. You can also ask us through GitHub
-        (@n060dy-007) to see, correct, or delete what we hold about you.
+        Every email has a link to unsubscribe or delete your data immediately. You can also ask us through GitHub (
+        <a
+          href="https://github.com/n060dy-007/nacho3"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-accent hover:underline"
+        >
+          @n060dy-007
+        </a>
+        ) to see, correct, or delete what we hold about you.
       </p>
+
+      <footer className="mt-12 flex flex-wrap items-center gap-4 border-t border-line pt-6 text-xs text-quiet">
+        <Link href="/" className="hover:text-ink">
+          Home
+        </Link>
+        <Link href="/status" className="hover:text-ink">
+          Status
+        </Link>
+        <a
+          href="https://github.com/n060dy-007/nacho3"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hover:text-ink"
+        >
+          GitHub
+        </a>
+      </footer>
     </main>
   );
 }

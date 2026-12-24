@@ -103,7 +103,7 @@ BINARY_EXTS = {
     ".pdf",
 }
 
-PUBLIC_ROUTE_DIRS = ("benchmarks", "occupations", "pipeline", "privacy")
+PUBLIC_ROUTE_DIRS = ("benchmarks", "occupations", "pipeline", "privacy", "status")
 
 
 def _rel_posix(path: Path, root: Path) -> str:

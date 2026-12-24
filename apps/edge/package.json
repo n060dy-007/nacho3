@@ -1,6 +1,12 @@
 {
   "name": "nacho3-edge",
   "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/n060dy-007/nacho3.git",
+    "directory": "apps/edge"
+  },
   "type": "module",
   "scripts": {
     "test": "vitest run",

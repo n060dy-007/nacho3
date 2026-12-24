@@ -29,6 +29,7 @@ import {
   type SiteAccess,
   type Tag,
 } from "./gate";
+import { handleMonitorRoutes, runMonitorCheck, WAITLIST_CRON } from "./monitor";
 import { handleWaitlist, redeemInvite, runCron, type WaitlistEnv } from "./waitlist";
 import { confirmPage } from "./waitlist/pages";
 
@@ -41,6 +42,8 @@ export interface Env extends WaitlistEnv {
   STAFF_KEY: string;
   /** Comma-separated operator invite codes (reusable, for testing). Waitlist codes live in D1. */
   BETA_CODES: string;
+  /** Optional webhook URL for benchmark monitor alerts (set ALERT_WEBHOOK=1 when deploying). */
+  ALERT_WEBHOOK_URL?: string;
 }
 
 const YEAR = 60 * 60 * 24 * 365;
@@ -55,12 +58,16 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
 
-    const waitlist = await handleWaitlist(request, env, ctx, url);
-    if (waitlist) return waitlist;
-
     const cookies = parseCookies(request.headers.get("cookie"));
     const bot = isBot(request.headers.get("user-agent"));
     const tags = await verifyTags(cookies[TAGS_COOKIE], env.GATE_SECRET);
+
+    const monitorRes = await handleMonitorRoutes(request, env, url, tags);
+    if (monitorRes) return monitorRes;
+
+    const waitlist = await handleWaitlist(request, env, ctx, url);
+    if (waitlist) return waitlist;
+
     const setCookies: string[] = [];
 
     // Stable visitor id → sticky percentage bucketing. Bots never get one.
@@ -124,8 +131,12 @@ export default {
     return out;
   },
 
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(runCron(env));
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    if (event.cron === WAITLIST_CRON) {
+      ctx.waitUntil(runCron(env));
+    } else {
+      ctx.waitUntil(runMonitorCheck(env, "cron"));
+    }
   },
 } satisfies ExportedHandler<Env>;
 

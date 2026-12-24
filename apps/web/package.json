@@ -2,8 +2,15 @@
   "name": "web",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/n060dy-007/nacho3.git",
+    "directory": "apps/web"
+  },
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/generate-manifest.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

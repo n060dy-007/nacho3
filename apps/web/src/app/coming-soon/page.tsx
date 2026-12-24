@@ -34,7 +34,16 @@ export default function ComingSoon() {
             NaCHO3.org · <Link href="/occupations" className="hover:text-ink">Occupations</Link> ·{" "}
             <Link href="/benchmarks" className="hover:text-ink">Benchmarks</Link> ·{" "}
             <Link href="/pipeline" className="hover:text-ink">Pipeline</Link> ·{" "}
-            <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+            <Link href="/status" className="hover:text-ink">Status</Link> ·{" "}
+            <Link href="/privacy" className="hover:text-ink">Privacy</Link> ·{" "}
+            <a
+              href="https://github.com/n060dy-007/nacho3"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-ink"
+            >
+              GitHub
+            </a>
           </p>
         </div>
       </div>

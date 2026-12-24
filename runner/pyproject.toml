@@ -6,10 +6,26 @@ build-backend = "setuptools.build_meta"
 name = "baking-soda-runner"
 version = "0.1.0"
 description = "Open-source evaluation harness for personal AI benchmark scores (NaCHO3.org)"
-readme = "../docs/runner.md"
+readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "Apache-2.0" }
+authors = [{ name = "The Baking Soda (NaCHO3.org) Authors" }]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://nacho3.org"
+Repository = "https://github.com/n060dy-007/nacho3"
+Issues = "https://github.com/n060dy-007/nacho3/issues"
+Documentation = "https://github.com/n060dy-007/nacho3/blob/main/docs/runner.md"
 
 [project.scripts]
 baking-soda = "baking_soda.cli:main"

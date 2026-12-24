@@ -1,0 +1,6 @@
+# Code owners for critical benchmark integrity and edge deployment paths.
+/data/ @n060dy-007
+/runner/ @n060dy-007
+/apps/edge/ @n060dy-007
+/scripts/ @n060dy-007
+/.github/ @n060dy-007
