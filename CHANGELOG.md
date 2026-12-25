@@ -2,7 +2,7 @@
 
 All notable changes to Baking Soda (`NaCHO3.org`) are documented in this file.
 
-## 0.1.0 (Unreleased)
+## 0.1.0 (2026-12-24)
 
 - Personal AI benchmark scoring by O*NET occupation (21 roles, hybrid role blending, model comparison, matrix view, portable URLs, and `suite.json` export).
 - Voice and transcript Profile Q&A that derives user benchmark priorities and starter `custom_tasks.jsonl` suites.
